@@ -162,7 +162,7 @@ function bindInput() {
 function beginGame(cont) {
   audio.init(); g.applySettings(); const p = g.player;
   p.vehicle && p.exitCar(); g.story.reset(); g.cheat = {}; g.godMode = false; g.police.reset(); g.city.reset(); p.reset(); g.env.tod = 17; p.pos.set(g.meta.spawn.x, g.meta.spawn.y + .1, g.meta.spawn.z); p.yaw = 0; p.pitch = 0; p.avatar.play('Idle', 0);
-  if (cont && hasSave()) { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); p.load(s.player); if (inBounds(s.pos.x, s.pos.z)) p.pos.set(s.pos.x, s.pos.y + .1, s.pos.z); p.yaw = s.yaw || 0; g.env.tod = s.tod ?? 17; } catch (e) { console.warn(e); } }
+  if (cont && hasSave()) { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); p.load(s.player); if (inBounds(s.pos.x, s.pos.z) && g.world.get(Math.floor(s.pos.x), Math.floor(s.pos.y + .5), Math.floor(s.pos.z)) !== B.BARRIER) p.pos.set(s.pos.x, s.pos.y + .1, s.pos.z); p.yaw = s.yaw || 0; g.env.tod = s.tod ?? 17; } catch (e) { console.warn(e); } }
   else { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } }
   g.started = true; g.paused = false; $('menu').classList.add('hidden'); g.ui.show(true); g.ui.hideDeath(); g.ui.refreshHUD(); g.ui.refreshMission(); g.zone = computeZone();
   audio.setTheme(pickTheme(), 1.5); g.uiOpen = false; g.requestPointer();
