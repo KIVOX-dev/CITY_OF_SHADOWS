@@ -30,6 +30,9 @@ function poleDepth(x, z, yaw, p) {
   return deepest;
 }
 
+// points round the body that must stay out of walls: corners, ends and the middle of each side
+const HULL = [[-.95, 2], [.95, 2], [-.95, -2], [.95, -2], [0, 2.1], [0, -2.1], [-.95, 0], [.95, 0]];
+
 export class Car extends Entity {
   constructor(g, a, b, dir, kind) {
     super(g, { w: 2, h: 1.5 }); this.type = 'car'; this.rc = g.meta.city.roadCenters.map((v) => v + .5); this.rz = g.meta.city.roadZ.map((v) => v + .5); this.model = makeCar(kind); this.group.add(this.model.group); this.kind = kind;
@@ -77,15 +80,30 @@ export class Car extends Entity {
     }
     this.yaw += angDiff(this.yaw, DIR_YAW[this.dir]) * Math.min(1, dt * 4); this.pos.y = GY + 1;
   }
+  // would the body at (x, z) facing `yaw` be inside a wall, the sea or off the map?
+  stuckAt(x, z, yaw) {
+    const w = this.g.world, fx = Math.sin(yaw), fz = Math.cos(yaw);
+    return HULL.some(([lx, lz]) => { const px = x - fz * lx + fx * lz, pz = z + fx * lx + fz * lz; return px < 2 || pz < 2 || px > W - 2 || pz > D - 2 || w.isLiquid(Math.floor(px), SEA, Math.floor(pz)) || this.groundAt(px, pz) > this.pos.y + 1.05; });
+  }
+  // if it has ended up in a wall anyway, ease it out to the nearest clear spot
+  free() {
+    if (!this.stuckAt(this.pos.x, this.pos.z, this.yaw)) return;
+    for (let r = .25; r <= 5; r += .25) for (let i = 0; i < 16; i++) {
+      const x = this.pos.x + Math.sin(i * Math.PI / 8) * r, z = this.pos.z + Math.cos(i * Math.PI / 8) * r;
+      if (!this.stuckAt(x, z, this.yaw)) { this.pos.x = x; this.pos.z = z; this.speed = 0; return; }
+    }
+  }
   driveUpdate(dt) {
+    this.free();
     const g = this.g, inp = g.player.input, w = g.world; const fwd = (inp.w ? 1 : 0) - (inp.s ? 1 : 0); const steer = (inp.a ? 1 : 0) - (inp.d ? 1 : 0);
     const max = (inp.shift ? 30 : 22) * (g.cheat.fast ? 1.8 : 1); if (fwd > 0) this.speed += (this.speed < 0 ? 28 : 12) * dt; else if (fwd < 0) this.speed -= (this.speed > 0 ? 28 : 8) * dt; else this.speed *= Math.max(0, 1 - .8 * dt);
     if (inp.space) this.speed *= Math.max(0, 1 - 4 * dt); this.speed = Math.max(-8, Math.min(max, this.speed)); if (Math.abs(this.speed) < .05 && !fwd) this.speed = 0;
-    this.yaw += steer * dt * 1.7 * Math.min(1, Math.abs(this.speed) / 4) * Math.sign(this.speed || 1);
+    const turned = this.yaw + steer * dt * 1.7 * Math.min(1, Math.abs(this.speed) / 4) * Math.sign(this.speed || 1);
+    if (steer && !this.stuckAt(this.pos.x, this.pos.z, turned)) this.yaw = turned; // never swing a corner into a wall
     const f = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); const nx = this.pos.x + f.x * this.speed * dt, nz = this.pos.z + f.z * this.speed * dt;
     let gy = 0, edge = false; const r = new V(-f.z, 0, f.x);
     const steps = Math.max(1, Math.ceil(Math.abs(this.speed * dt) / .8));
-    for (let i = 1; i <= steps; i++) for (const [lx, lz] of [[-.95, 2], [.95, 2], [-.95, -2], [.95, -2], [0, 2.1], [0, -2.1]]) {
+    for (let i = 1; i <= steps; i++) for (const [lx, lz] of HULL) {
       const k = this.speed * dt * i / steps, x = this.pos.x + f.x * k + r.x * lx + f.x * lz, z = this.pos.z + f.z * k + r.z * lx + f.z * lz; gy = Math.max(gy, this.groundAt(x, z));
       // cars stop at the waterline and at the edge of the map
       edge ||= x < 2 || z < 2 || x > W - 2 || z > D - 2 || w.isLiquid(Math.floor(x), SEA, Math.floor(z));
@@ -101,10 +119,14 @@ export class Car extends Entity {
     }
     // posts stop a car too
     let post = false;
-    for (const p of g.signals.poles) {
-      if (Math.abs(p.x - nx) > 5 || Math.abs(p.z - nz) > 5) continue;
-      const now = poleDepth(this.pos.x, this.pos.z, this.yaw, p);
-      for (let i = 1; i <= steps && !post; i++) post = poleDepth(this.pos.x + (nx - this.pos.x) * i / steps, this.pos.z + (nz - this.pos.z) * i / steps, this.yaw, p) > now + .001;
+    for (const p of g.signals.poles.list) {
+      if (p.gone || Math.abs(p.x - nx) > 5 || Math.abs(p.z - nz) > 5) continue;
+      const now = poleDepth(this.pos.x, this.pos.z, this.yaw, p); let hit = false;
+      for (let i = 1; i <= steps && !hit; i++) hit = poleDepth(this.pos.x + (nx - this.pos.x) * i / steps, this.pos.z + (nz - this.pos.z) * i / steps, this.yaw, p) > now + .001;
+      if (!hit) continue;
+      if (Math.abs(this.speed) < 6) { post = true; continue; } // only nudged
+      const way = Math.sign(this.speed); g.signals.poles.knock(p, f.x * way, f.z * way); this.speed *= .7;
+      g.audio.sfx('hit', this.pos); g.shake(.25); g.fx.burst(new V(p.x, GY + 2, p.z), 10, 0x999999, { speed: 4 });
     }
     if (other) { // shunt it, and bounce off
       const push = this.speed * .06; if (!w.boxCollides(other.pos.x + f.x * push, other.pos.y, other.pos.z + f.z * push, other.w, other.h)) { other.pos.x += f.x * push; other.pos.z += f.z * push; other.sync(); }
@@ -205,7 +227,7 @@ export class CityManager {
   }
   fail(why) { if (!this.mission || this.mission.type === 'story') return; // story objectives survive dying
     if (this.mission.thug) this.mission.thug.alive = false; this.g.ui.toast('✖ Mission failed: ' + why, 'warn'); this.g.audio.sfx('error'); this.mission = null; this.cooldown = 8; this.g.ui.refreshMission(); }
-  reset() { if (this.mission && this.mission.thug) this.mission.thug.alive = false; this.mission = null; this.cooldown = 0; }
+  reset() { if (this.mission && this.mission.thug) this.mission.thug.alive = false; this.g.signals?.poles.reset(); this.mission = null; this.cooldown = 0; }
 
   // Nobody walks through a car or stands inside somebody else.
   separate(dt) {
