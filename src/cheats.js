@@ -11,7 +11,10 @@ const CHEATS = [
   ['GUNS', 'All weapons and ammo', (g) => { const p = g.player; for (const id of WEAPON_ORDER) p.weapons.add(id); Object.assign(p.ammo, { pistol: 500, smg: 999, shotgun: 200 }); return 'All weapons'; }],
   ['CAR', 'A car in front of you', (g) => {
     const p = g.player; if (p.vehicle) return 'Get out of the car first';
-    const x = p.pos.x + Math.sin(p.yaw) * 5, z = p.pos.z + Math.cos(p.yaw) * 5; if (g.world.boxCollides(x, p.pos.y + .1, z, 2.2, 1.5)) return 'No room here: face an open street';
+    // ahead if there is room, otherwise the nearest open spot around you
+    let spot = null; for (const d of [5, 4, 7]) for (const turn of [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, 3.14]) { const x = p.pos.x + Math.sin(p.yaw + turn) * d, z = p.pos.z + Math.cos(p.yaw + turn) * d; if (!spot && !g.world.boxCollides(x, p.pos.y + .1, z, 2.6, 1.5)) spot = [x, z]; }
+    if (!spot) return 'No room here: step outside';
+    const [x, z] = spot;
     const car = g.addEntity(new Car(g, 0, 0, 0, ['sedan', 'taxi', 'hatchback', 'stationwagon'][(Math.random() * 4) | 0]));
     car.pos.copy(new THREE.Vector3(x, p.pos.y, z)); car.yaw = p.yaw; car.parked = true; car.occupied = false; return 'Car delivered. Press F';
   }],

@@ -65,12 +65,13 @@ export class Car extends Entity {
     this.yaw += steer * dt * 1.7 * Math.min(1, Math.abs(this.speed) / 4) * Math.sign(this.speed || 1);
     const f = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); const nx = this.pos.x + f.x * this.speed * dt, nz = this.pos.z + f.z * this.speed * dt;
     let gy = 0, edge = false; const r = new V(-f.z, 0, f.x);
-    for (const [lx, lz] of [[-.95, 2], [.95, 2], [-.95, -2], [.95, -2], [0, 2.1], [0, -2.1]]) {
-      const x = nx + r.x * lx + f.x * lz, z = nz + r.z * lx + f.z * lz; gy = Math.max(gy, this.groundAt(x, z));
+    const steps = Math.max(1, Math.ceil(Math.abs(this.speed * dt) / .8));
+    for (let i = 1; i <= steps; i++) for (const [lx, lz] of [[-.95, 2], [.95, 2], [-.95, -2], [.95, -2], [0, 2.1], [0, -2.1]]) {
+      const k = this.speed * dt * i / steps, x = this.pos.x + f.x * k + r.x * lx + f.x * lz, z = this.pos.z + f.z * k + r.z * lx + f.z * lz; gy = Math.max(gy, this.groundAt(x, z));
       // cars stop at the waterline and at the edge of the map
       edge ||= x < 2 || z < 2 || x > W - 2 || z > D - 2 || w.isLiquid(Math.floor(x), SEA, Math.floor(z));
     }
-    if (gy > this.pos.y + 1.05 || edge) { if (Math.abs(this.speed) > 6) { g.audio.sfx('hit', this.pos); g.shake(.25); if (Math.abs(this.speed) > 14) g.player.hurt(8, null, 0, true); g.fx.burst(this.pos, 8, 0x999999, { speed: 3 }); } this.speed = -this.speed * .25; }
+    if (gy > this.pos.y + 1.05 || edge) { if (Math.abs(this.speed) > 6) { g.audio.sfx('hit', this.pos); g.shake(.25); if (Math.abs(this.speed) > 14) g.player.hurt(8, null, 0, true); g.fx.burst(this.pos, 8, 0x999999, { speed: 3 }); } this.speed = -this.speed * .25; gy = this.pos.y; } // a blocked car must not creep up what it hit
     else { this.pos.x = nx; this.pos.z = nz; }
     if (gy > this.pos.y) this.pos.y += Math.min(gy - this.pos.y, 8 * dt + (gy - this.pos.y) * .3); else this.pos.y += Math.max(gy - this.pos.y, -20 * dt);
     // run into people
