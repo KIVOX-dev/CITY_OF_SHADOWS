@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>City of Shadows</title>
+<style>
+  :root { --ink:#10131f; --panel:rgba(14,18,32,.88); --line:rgba(255,255,255,.14); --gold:#ffd23a; --accent:#5ad0ff; --good:#5adf6a; --bad:#ff5a5a; }
+  * { box-sizing:border-box; user-select:none; -webkit-user-select:none; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#0b0e18; color:#fff; font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; }
+  canvas#game { position:fixed; inset:0; width:100%; height:100%; display:block; image-rendering:auto; }
+  .hidden { display:none !important; }
+  button { font:inherit; cursor:pointer; color:#fff; background:linear-gradient(#4a5470,#2c3350); border:2px solid #0b0e18; border-bottom-width:4px; border-radius:6px; padding:9px 18px; text-shadow:0 2px 0 rgba(0,0,0,.5); letter-spacing:.5px; }
+  button:hover { background:linear-gradient(#5d6a92,#38426a); } button:active { transform:translateY(2px); border-bottom-width:2px; } button:disabled { opacity:.4; cursor:not-allowed; }
+  button.primary { background:linear-gradient(#58c46a,#2f8a42); } button.primary:hover { background:linear-gradient(#6bd97d,#3aa053); }
+  button.danger { background:linear-gradient(#d65a5a,#8a2f2f); }
+  .overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:50; }
+  #loading { background:radial-gradient(circle at 50% 40%,#1e2b4d,#080b14); z-index:100; flex-direction:column; gap:16px; }
+  #loading h1 { font-size:46px; margin:0; letter-spacing:4px; text-shadow:0 4px 0 #000, 0 0 30px #5ad0ff88; } .bar { width:380px; height:16px; background:#000a; border:2px solid #fff3; border-radius:8px; overflow:hidden; } .bar>div { height:100%; width:0; background:linear-gradient(90deg,#5ad0ff,#5adf6a); transition:width .15s; }
+  #menu { background:linear-gradient(180deg,rgba(5,8,20,.35),rgba(5,8,20,.75)); flex-direction:column; gap:12px; }
+  #menu .logo { font-size:64px; font-weight:900; letter-spacing:5px; line-height:1; text-align:center; text-shadow:0 6px 0 #000,0 0 40px #5ad0ff99; background:linear-gradient(#fff,#9fe3ff); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 5px 0 #000); }
+  #menu .sub { opacity:.85; margin-bottom:14px; letter-spacing:3px; font-size:14px; text-align:center; } #menu .btns { display:flex; flex-direction:column; gap:10px; width:290px; } #menu .btns button { font-size:18px; padding:12px; }
+  #menu .foot { position:absolute; bottom:14px; font-size:12px; opacity:.55; text-align:center; }
+  .panel { background:var(--panel); border:2px solid var(--line); border-radius:12px; padding:18px 22px; box-shadow:0 10px 50px #000a; backdrop-filter:blur(6px); max-height:90vh; overflow:auto; }
+  .panel h2 { margin:0 0 12px; font-size:22px; letter-spacing:2px; } .panel .row { display:flex; gap:20px; }
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:10; } #hud * { pointer-events:none; }
+  #crosshair { position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; } #crosshair:before,#crosshair:after { content:""; position:absolute; background:#fff; box-shadow:0 0 0 1px #000a; } #crosshair:before { left:10px; top:2px; width:2px; height:18px; } #crosshair:after { top:10px; left:2px; height:2px; width:18px; }
+  #crosshair { mix-blend-mode:difference; opacity:.9; }
+  #prompt { position:absolute; left:50%; top:58%; transform:translateX(-50%); font-size:19px; font-weight:700; text-shadow:0 2px 0 #000,0 0 10px #000; padding:5px 14px; background:#0008; border-radius:8px; } #prompt:empty { display:none; }
+  #bars { position:absolute; left:50%; bottom:78px; transform:translateX(-102%); display:flex; flex-direction:column; gap:3px; align-items:flex-end; } #bars2 { position:absolute; left:50%; bottom:78px; transform:translateX(2%); display:flex; flex-direction:column; gap:3px; }
+  .hearts,.food { display:flex; gap:2px; font-size:19px; text-shadow:0 2px 0 #000; } .hearts span { color:#ff3b4b; } .hearts span.off { color:#3a2a33; } .hearts span.half { background:linear-gradient(90deg,#ff3b4b 50%,#3a2a33 50%); -webkit-background-clip:text; background-clip:text; color:transparent; } .food span.off { opacity:.25; filter:grayscale(1); }
+  #hotbar { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); display:flex; gap:4px; padding:5px; background:#000a; border:2px solid #fff3; border-radius:10px; }
+  .slot { width:52px; height:52px; background:#1a2036; border:2px solid #3a4468; border-radius:6px; position:relative; display:flex; align-items:center; justify-content:center; }
+  .slot.sel { border-color:var(--gold); box-shadow:0 0 12px #ffd23a88; background:#2a3150; } .slot .n { position:absolute; right:3px; bottom:0; font-size:13px; font-weight:800; text-shadow:0 1px 0 #000,1px 0 #000,-1px 0 #000,0 -1px #000; } .slot .k { position:absolute; left:3px; top:0; font-size:10px; opacity:.6; }
+  #itemname { position:absolute; left:50%; bottom:112px; transform:translateX(-50%); font-weight:700; text-shadow:0 2px 0 #000; opacity:0; transition:opacity .4s; font-size:15px; }
+  #money { position:absolute; right:16px; top:14px; font-size:24px; font-weight:900; color:var(--gold); text-shadow:0 2px 0 #000; background:#0007; padding:4px 12px; border-radius:8px; }
+  #minimapWrap { position:absolute; left:14px; bottom:64px; width:256px; background:#000a; border:2px solid #fff3; border-radius:10px; padding:6px; } #minimap { width:240px; height:240px; display:block; border-radius:6px; }
+  #vitals { width:256px !important; }
+  #bigmap { background:#000b; z-index:55; } #bigmapCanvas { width:min(88vw,82vh); height:min(88vw,82vh); border:2px solid #fff4; border-radius:10px; cursor:crosshair; display:block; }
+  #wheel { position:fixed; left:50%; top:50%; width:340px; height:340px; margin:-170px 0 0 -170px; border-radius:50%; background:#000a; z-index:20; pointer-events:none; }
+  .slice { position:absolute; transform:translate(-50%,-50%); width:92px; padding:8px 4px; text-align:center; border-radius:8px; background:#171d33; border:2px solid #3a4468; font-size:13px; } .slice span { display:block; color:var(--gold); } .slice.sel { border-color:var(--gold); background:#2f3760; box-shadow:0 0 14px #ffd23a99; } .slice.none { opacity:.3; }
+  #wheel .mid { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-weight:900; font-size:18px; } #zone { text-align:center; font-weight:800; font-size:13px; letter-spacing:1px; margin-top:4px; } #clock { text-align:center; font-size:12px; opacity:.85; }
+  #mission { position:absolute; right:16px; top:60px; width:280px; background:#000a; border:2px solid #ffd23a66; border-radius:10px; padding:8px 12px; font-size:14px; } #mission .t { color:var(--gold); font-weight:800; margin-bottom:2px; font-size:12px; letter-spacing:1px; } #mission .d { opacity:.85; margin-top:4px; font-size:13px; }
+  #toasts { position:absolute; left:50%; top:12%; transform:translateX(-50%); display:flex; flex-direction:column; gap:6px; align-items:center; width:70%; }
+  .toast { background:#0009; border-left:5px solid var(--accent); padding:8px 16px; border-radius:6px; font-weight:700; animation:tin .25s ease-out; text-shadow:0 1px 0 #000; max-width:720px; text-align:center; } .toast.good { border-color:var(--good); } .toast.warn { border-color:var(--bad); } .toast.mission { border-color:var(--gold); } .toast.music { border-color:#c080ff; font-size:13px; } @keyframes tin { from { transform:translateY(-10px); opacity:0; } }
+  #say { position:absolute; left:50%; bottom:150px; transform:translateX(-50%); background:#101830ee; border:2px solid #fff4; border-radius:10px; padding:10px 18px; min-width:320px; max-width:560px; font-size:16px; } #say b { color:var(--gold); display:block; font-size:13px; letter-spacing:1px; }
+  #boss { position:absolute; left:50%; top:26px; width:min(560px,60vw); transform:translateX(-50%); text-align:center; } #boss .name { font-weight:900; letter-spacing:4px; color:#e0a0ff; text-shadow:0 2px 0 #000; font-size:18px; } #boss .bar { width:100%; height:18px; border-color:#c080ff88; } #boss .bar>div { background:linear-gradient(90deg,#a020f0,#ff40ff); width:100%; }
+  #bwboard { position:absolute; right:16px; top:50%; transform:translateY(-50%); background:#000a; border:2px solid #fff3; border-radius:10px; padding:10px 14px; min-width:190px; } #bwboard h3 { margin:0 0 6px; font-size:13px; letter-spacing:2px; opacity:.8; } #bwboard .tm { display:flex; justify-content:space-between; font-weight:800; gap:12px; margin:3px 0; }
+  #feed { position:absolute; left:14px; bottom:200px; display:flex; flex-direction:column; gap:3px; font-size:13px; } #feed div { background:#0008; padding:3px 9px; border-radius:5px; animation:tin .2s; }
+  #banner { position:absolute; left:0; right:0; top:22%; text-align:center; opacity:0; transition:opacity .4s; pointer-events:none; } #banner.show { opacity:1; } #banner .big { font-size:54px; font-weight:900; letter-spacing:6px; text-shadow:0 5px 0 #000,0 0 30px currentColor; } #banner .small { font-size:18px; margin-top:4px; text-shadow:0 2px 0 #000; }
+  #flash { position:fixed; inset:0; background:radial-gradient(transparent 35%,rgba(220,20,30,.65)); opacity:0; transition:opacity .35s; pointer-events:none; z-index:12; } #flash.on { opacity:1; transition:none; }
+  #fade { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; z-index:60; transition:opacity .45s; } #fade.on { opacity:1; }
+  #menu .logo em { font-style:italic; font-size:1.35em; background:linear-gradient(#ff4a4a,#8e0d14); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  #dlg { position:fixed; left:50%; bottom:34px; transform:translateX(-50%); width:min(720px,92vw); background:#07090fee; border:1px solid #fff3; border-left:5px solid #e0252f; border-radius:8px; padding:14px 20px; z-index:30; font-size:18px; line-height:1.45; pointer-events:none; }
+  #dlgName { color:#ff6a6a; font-weight:900; font-size:13px; letter-spacing:2px; text-transform:uppercase; } #dlgChoices div { margin-top:6px; } #dlgChoices b { color:var(--gold); margin-right:8px; } #dlgHint { font-size:11px; opacity:.55; text-align:right; margin-top:4px; }
+  #card { position:fixed; inset:0; background:#000; color:#e8e4dc; display:flex; align-items:center; justify-content:center; text-align:center; white-space:pre-line; font-size:34px; letter-spacing:3px; line-height:1.5; z-index:28; opacity:0; pointer-events:none; transition:opacity .35s; } #card.on { opacity:1; }
+  #watch { position:absolute; left:14px; top:14px; background:#000a; border:2px solid #b08d4a; border-radius:20px; padding:4px 14px; font-weight:900; color:#e6c27a; letter-spacing:2px; }
+  #cheatInput { width:100%; font:inherit; font-size:20px; letter-spacing:3px; text-transform:uppercase; padding:8px 12px; border-radius:8px; border:2px solid var(--gold); background:#0b0e18; color:#fff; user-select:text; -webkit-user-select:text; } #cheatList { margin-top:10px; max-height:46vh; overflow:auto; } #cheatList div { display:flex; gap:14px; padding:5px 8px; border-radius:6px; cursor:pointer; } #cheatList div:hover { background:#222a44; } #cheatList b { color:var(--gold); width:90px; } #cheatList span { opacity:.8; font-size:14px; }
+  #fps { position:absolute; left:14px; bottom:14px; font:12px monospace; opacity:.7; background:#0008; padding:3px 6px; border-radius:4px; }
+  #itempop { position:absolute; left:50%; top:62%; transform:translateX(-50%); font-weight:800; text-shadow:0 2px 0 #000; opacity:0; }
+  #radio { position:absolute; left:50%; bottom:110px; transform:translateX(-50%); background:#000a; padding:5px 14px; border-radius:20px; font-weight:700; border:2px solid #c080ff66; } #speed { position:absolute; left:50%; bottom:60px; transform:translateX(-50%); font-size:30px; font-weight:900; text-shadow:0 2px 0 #000; }
+  .float { position:absolute; left:50%; top:45%; color:var(--gold); font-weight:900; font-size:24px; text-shadow:0 2px 0 #000; animation:fl 1.2s ease-out forwards; } @keyframes fl { to { transform:translate(-50%,-60px); opacity:0; } } .float { transform:translateX(-50%); }
+  #now { position:absolute; left:14px; top:200px; background:#000a; padding:5px 12px; border-radius:20px; font-size:13px; border:1px solid #c080ff66; opacity:0; transition:opacity .6s; } #now.show { opacity:1; }
+  #stars { position:absolute; right:16px; top:56px; font-size:26px; color:#fff; text-shadow:0 2px 0 #000; letter-spacing:2px; } #stars i { font-style:normal; color:#0007; }
+  #mission { top:96px !important; }
+  #vitals { position:absolute; left:14px; bottom:18px; width:240px; display:flex; flex-direction:column; gap:5px; } .vbar { height:14px; background:#000a; border:2px solid #0009; border-radius:7px; overflow:hidden; } .vbar>div { height:100%; transition:width .2s; } #hpFill { background:linear-gradient(90deg,#ff3f6c,#ff8fa8); } #armorFill { background:linear-gradient(90deg,#3fa9ff,#9fd6ff); }
+  #weapon { position:absolute; right:16px; bottom:18px; background:#000a; border:2px solid #ff3fa488; border-radius:10px; padding:8px 16px; font-size:18px; display:flex; gap:14px; align-items:baseline; } #weapon span { font-size:28px; font-weight:900; color:var(--gold); }
+  .shop { width:min(520px,94vw) !important; } .item .ic { font-size:26px; width:34px; text-align:center; }
+  /* panels */
+  #inv .grid { display:grid; grid-template-columns:repeat(9,52px); gap:4px; } #inv .grid .slot { cursor:pointer; pointer-events:auto; } #inv .grid .slot:hover { border-color:#fff; } #inv .sep { height:10px; } #inv .holding { background:#3a4a7a; border-color:var(--accent); }
+  .craft { width:330px; max-height:420px; overflow:auto; padding-right:6px; } .recipe { display:flex; align-items:center; gap:8px; padding:5px 8px; border:2px solid #3a4468; border-radius:8px; margin-bottom:5px; cursor:pointer; background:#171d33; pointer-events:auto; } .recipe.can { border-color:#58c46a; background:#17301f; } .recipe:hover { filter:brightness(1.25); } .recipe .ing { font-size:11px; opacity:.8; } .recipe .nm { font-weight:800; font-size:14px; }
+  .shop { width:min(900px,92vw); } .shop .cols { display:flex; gap:22px; } .shop .col { flex:1; min-width:0; } .shop h3 { margin:6px 0; font-size:14px; letter-spacing:2px; opacity:.8; } .item { display:flex; align-items:center; gap:10px; padding:6px 10px; border:2px solid #3a4468; border-radius:8px; margin-bottom:5px; background:#171d33; } .item .nm { flex:1; font-weight:700; } .item .pr { color:var(--gold); font-weight:800; margin-right:6px; } .item button { padding:5px 12px; font-size:14px; }
+  .opt { display:flex; align-items:center; gap:12px; margin:7px 0; } .opt label { width:150px; font-size:14px; } .opt input[type=range] { flex:1; accent-color:#5ad0ff; width:200px; } .opt select { background:#222a44; color:#fff; border:2px solid #3a4468; padding:4px; border-radius:5px; }
+  .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; font-size:14px; } .keys b { color:var(--gold); text-align:right; }
+  .row2 { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+  .dest { display:flex; align-items:center; gap:14px; padding:12px 16px; border:2px solid #3a4468; border-radius:10px; margin-bottom:8px; background:#171d33; cursor:pointer; min-width:420px; pointer-events:auto; } .dest:hover { border-color:var(--accent); background:#1f2848; } .dest .e { font-size:30px; } .dest b { display:block; font-size:17px; } .dest span { opacity:.7; font-size:13px; }
+  #death { background:radial-gradient(transparent 20%,rgba(120,0,10,.85)); flex-direction:column; gap:10px; z-index:55; pointer-events:none; } #death h1 { font-size:60px; margin:0; text-shadow:0 5px 0 #000; letter-spacing:6px; } #death p { font-size:22px; margin:0; }
+  #end { background:rgba(0,0,0,.72); flex-direction:column; gap:10px; z-index:58; text-align:center; } #end h1 { font-size:72px; margin:0; letter-spacing:8px; text-shadow:0 6px 0 #000,0 0 40px currentColor; } #end p { margin:0; font-size:20px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="loading" class="overlay"><h1>CITY OF SHADOWS</h1><div id="loadText">Loading…</div><div class="bar"><div id="loadBar"></div></div></div>
+
+<div id="menu" class="overlay hidden">
+  <div class="logo">CITY OF<br><em>SHADOWS</em></div><div class="sub">LIVE. FIGHT. RULE.</div>
+  <div class="btns"><button id="btnContinue" class="primary">▶ Continue</button><button id="btnNew">✦ New Game</button><button id="btnSettings">⚙ Settings</button><button id="btnControls">⌨ Controls</button></div>
+  <div class="foot">City models: KayKit City Builder Bits by Kay Lousberg (CC0) · Characters: NoLimitNexus game-models, animations by Kay Lousberg (CC0) · Music &amp; sound generated in your browser</div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="watch" class="hidden">⌚ 11:47</div><div id="crosshair"></div><div id="prompt"></div>
+  <div id="minimapWrap"><canvas id="minimap" width="240" height="240"></canvas><div id="zone">—</div><div id="clock">—</div></div>
+  <div id="money">$0</div><div id="mission" class="hidden"></div>
+  <div id="stars"></div><div id="banner"><div class="big" id="bnBig"></div><div class="small" id="bnSmall"></div></div>
+  <div id="toasts"></div><div id="say" class="hidden"></div>
+  <div id="vitals"><div class="vbar" id="armorBar"><div id="armorFill"></div></div><div class="vbar"><div id="hpFill"></div></div></div>
+  <div id="weapon"></div><div id="radio" class="hidden"></div><div id="speed" class="hidden"></div><div id="fps" class="hidden"></div>
+</div>
+<div id="wheel" class="hidden"></div>
+<div id="bigmap" class="overlay hidden"><div><canvas id="bigmapCanvas" width="900" height="900"></canvas><div style="text-align:center;margin-top:6px;font-size:13px">Click to set a waypoint · Right-click to clear · M or Esc to close</div></div></div>
+<div id="card"></div>
+<div id="dlg" class="hidden"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgChoices"></div><div id="dlgHint"></div></div>
+<div id="cheats" class="overlay hidden"><div class="panel" style="width:min(460px,94vw)"><h2>🎮 CHEAT CODES</h2><input id="cheatInput" placeholder="Type a code, press Enter" autocomplete="off" spellcheck="false"><div id="cheatList"></div></div></div>
+<div id="flash"></div><div id="fade"></div>
+
+<div id="shop" class="overlay hidden"><div class="panel shop"><h2 id="shopTitle">Shop</h2><div id="shopBuy"></div><div class="row2"><button id="shopClose">Close (Esc)</button></div></div></div>
+<div id="travel" class="overlay hidden"><div class="panel"><h2>🗺 FAST TRAVEL</h2><div id="destList"></div><div class="row2"><button id="travelClose">Close (Esc)</button></div></div></div>
+<div id="pause" class="overlay hidden"><div class="panel" style="width:min(560px,94vw)"><h2>⏸ PAUSED</h2>
+  <div id="settingsBox"></div>
+  <div class="row2"><button id="btnResume" class="primary">Resume</button><button id="btnSave">💾 Save</button><button id="btnQuit" class="danger">Save &amp; Quit</button></div></div></div>
+<div id="controls" class="overlay hidden"><div class="panel"><h2>⌨ CONTROLS</h2><div class="keys">
+  <b>W A S D</b><span>Move / drive</span><b>Shift</b><span>Sprint / car boost</span><b>Space</b><span>Jump / handbrake</span><b>Ctrl</b><span>Crouch</span>
+  <b>Mouse</b><span>Look · Left = punch / shoot · Right = aim</span><b>Tab (hold)</b><span>Weapon wheel (also 1-5 or mouse wheel)</span>
+  <b>F</b><span>Get in / pull the driver out / get out</span><b>E</b><span>Talk, shop, buy · horn while driving</span>
+  <b>M or P</b><span>City map and waypoint</span><b>Z</b><span>Radar zoom</span><b>V</b><span>Camera</span><b>C</b><span>Look behind (driving)</span>
+  <b>~ or F1</b><span>Cheat codes</span><b>Q or R</b><span>Car radio</span><b>H</b><span>Horn</span><b>T</b><span>Fast travel</span><b>N</b><span>Mute</span><b>F3</b><span>FPS</span><b>Esc</b><span>Pause / settings</span></div><div class="row2"><button id="controlsClose">Close</button></div></div></div>
+<div id="death" class="overlay hidden"><h1>YOU'RE DOWN</h1><p id="deathText"></p></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

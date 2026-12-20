@@ -1,0 +1,134 @@
+import { B } from './blocks.js';
+import { planBuilding } from './buildings.js';
+import { LANDMARKS } from './landmarks.js';
+import { W, D, GY, CITY, SAND, BOUNDS, inBounds, district } from './world.js';
+
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+const NAMES_TALL = ['Sky Tower', 'Apex Plaza', 'Nova Offices', 'Coral Hotel', 'Titan Center', 'Aurora Tower', 'Ocean Bank', 'Zenith Hall'];
+const NAMES_APT = ['Maple Apartments', 'Harbor Lofts', 'Sunset Flats', 'Brick Court', 'Elm Residence', 'Park View Flats'];
+const NAMES_SHOP = ['Corner Store', 'Eastside Market', 'Burger Barn', 'Tool Depot', 'Fresh Foods', 'Gear Garage', 'Surf Shack', 'Night Owl', 'Lucky Mart', 'Port Supplies', 'Sol Pharmacy', 'Vesper Arms', 'Kite Deli', 'Midnight Goods'];
+const NAMES_HOUSE = ['Willow House', 'Oak Cottage', 'Pine Villa', 'Birch Home'];
+// half width, half depth and height of each building model, in model units (1 unit = 4 blocks)
+export function sidewalkLines() {
+  const out = []; for (let k = 0; k < CITY.cells; k++) { const c = CITY.x0 + CITY.tile + CITY.period * k; out.push(c - 1, c + 16); } return out;
+}
+
+function tree(world, meta, x, z, palm, s = 1, ry = 0) {
+  if (world.get(x, GY + 1, z) !== B.AIR) return;
+  world.fill(x, GY + 1, z, x, GY + 3, z, B.TREE); meta.trees.push({ x, z, palm, s, ry });
+}
+
+// Pavement café: a table with two chairs and lunch on it (KayKit Restaurant Bits).
+function cafe(world, meta, x, z, ry = 0) {
+  const cx = x + .5, cz = z + .5, y = GY + 1, s = .75; const at = (m, dx, dz, up, r, size = s) => meta.kit.push({ m: 'diner/' + m, x: cx + dx, y: y + up, z: cz + dz, ry: r, s: size });
+  world.fill(x, y, z, x, y, z, B.BARRIER);
+  at('table_round_B', 0, 0, 0, ry, .7); at('food_burger', -.3, .15, .7, ry, .45); at('ketchup', .35, -.2, .7, 0, .5); at('menu', .1, -.45, .7, ry, .45);
+  const dx = Math.cos(ry) * 1.25, dz = -Math.sin(ry) * 1.25; at('chair_A', dx, dz, 0, ry - Math.PI / 2); at('chair_A', -dx, -dz, 0, ry + Math.PI / 2);
+}
+
+// A burger stand: a counter you can buy from, with stools in front and crates behind.
+function burgerStand(world, meta, x, z) {
+  const y = GY + 1; world.fill(x, y, z, x + 3, y, z, B.BARRIER);
+  for (let i = 0; i < 2; i++) meta.kit.push({ m: 'diner/kitchencounter_straight_A', x: x + 1 + i * 2, y, z: z + .5, ry: Math.PI, s: 1 });
+  for (const [m, dx] of [['food_burger', .6], ['ketchup', 1.6], ['mustard', 2], ['food_burger', 3.3]]) meta.kit.push({ m: 'diner/' + m, x: x + dx, y: y + 1, z: z + .5, ry: 0, s: .5 });
+  for (const dx of [.6, 2, 3.4]) meta.kit.push({ m: 'diner/chair_stool', x: x + dx, y, z: z - .7, ry: 0, s: .9 });
+  meta.kit.push({ m: 'diner/crate_buns', x: x - .2, y, z: z + 2, ry: .3, s: .5 }, { m: 'diner/crate_tomatoes', x: x + 4, y, z: z + 2.1, ry: -.2, s: .5 });
+  meta.city.shops.push({ type: 'general', name: 'Burger Stand', keeper: { x: x + 2, z: z + 1.8 }, face: Math.PI });
+  meta.city.labels.push({ text: '🍔 Burger Stand', x: x + 1.5, y: y + 3.6, z: z + .5, scale: 3 });
+}
+
+function ground(world, x0, z0, x1, z1, b) {
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { for (let y = GY - 3; y <= GY; y++) world.set(x, y, z, y === GY ? b : B.STONE, false); for (let y = GY + 1; y < GY + 30; y++) world.set(x, y, z, B.AIR, false); }
+}
+
+export function generateStructures(world, onProgress) {
+  const meta = { landmarks: LANDMARKS, city: { buildings: [], shops: [], houses: [], labels: [], lamps: [], clerks: [] }, village: null, kit: [], boxes: [], structures: [], trees: [], fountains: [] };
+  const R = rng(20240607); const P = CITY.period, T = CITY.tile, X0 = CITY.x0, Z0 = CITY.z0, last = CITY.cells * 3;
+  meta.city.roadCenters = []; for (let k = 0; k <= CITY.cells; k++) meta.city.roadCenters.push(X0 + P * k + 3.5);
+  meta.city.lines = sidewalkLines(); meta.city.linesZ = meta.city.lines.map((v) => v - X0 + Z0);
+  meta.city.roadZ = meta.city.roadCenters.map((v) => v - X0 + Z0);
+
+  // ------------- roads
+  ground(world, X0, Z0, X0 + CITY.size - 1, Z0 + CITY.size - 1, B.SIDEWALK);
+  for (let i = 0; i <= last; i++) for (let j = 0; j <= last; j++) {
+    const alongZ = i % 3 === 0, alongX = j % 3 === 0; if (!alongZ && !alongX) continue;
+    let m = 'road_straight', ry = 0;
+    if (alongZ && alongX) {
+      const w = i === 0, e = i === last, n = j === 0, s = j === last;
+      if ((w || e) && (n || s)) { m = 'road_corner'; ry = w && n ? 0 : e && n ? -Math.PI / 2 : e ? Math.PI : Math.PI / 2; }
+      else if (w || e || n || s) { m = 'road_tsplit'; ry = w ? 0 : e ? Math.PI : n ? -Math.PI / 2 : Math.PI / 2; }
+      else m = 'road_junction';
+    } else {
+      const k = alongZ ? j : i; if (k % 3 === 1) m = 'road_straight_crossing'; ry = alongZ ? 0 : Math.PI / 2;
+    }
+    ground(world, X0 + i * T, Z0 + j * T, X0 + i * T + T - 1, Z0 + j * T + T - 1, B.ASPHALT);
+    meta.kit.push({ m, x: X0 + i * T + T / 2, y: GY + 1, z: Z0 + j * T + T / 2, ry, s: 4, sy: .4 });
+  }
+
+  // ------------- blocks of the town
+  let n = 0, shops = 0, houses = 0, offices = 0, diners = 0;
+  const PARKS = ['3,8', '8,2', '9,9', '2,5'];
+  const PLAZA = '5,5';
+  for (let i = 0; i < CITY.cells; i++) for (let j = 0; j < CITY.cells; j++) {
+    const x0 = X0 + T + P * i, z0 = Z0 + T + P * j, key = i + ',' + j;
+    const mark = LANDMARKS.find((l) => l.cell === key);
+    if (mark) {
+      for (let x = x0; x < x0 + 16; x++) for (let z = z0; z < z0 + 16; z++) world.set(x, GY, z, B.CONC_TAN, false);
+      mark.x = x0 + 8; mark.z = z0 + 8;
+      for (const [ax, az, bx, bz, h] of mark.solid) world.fill(mark.x + ax, GY + 1, mark.z + az, mark.x + bx, GY + h, mark.z + bz, B.BARRIER);
+      meta.city.labels.push({ text: mark.name, x: mark.x, y: GY + 6, z: z0 - .5, scale: 4.5 });
+    } else if (key === PLAZA) {
+      // plaza: paving, fountain, burger stand and the mission desk
+      for (let x = x0; x < x0 + 16; x++) for (let z = z0; z < z0 + 16; z++) if ((x + z) % 2 === 0) world.set(x, GY, z, B.CONC_TAN, false);
+      burgerStand(world, meta, x0 + 11, z0 + 12); cafe(world, meta, x0 + 2, z0 + 11); cafe(world, meta, x0 + 3, z0 + 14, .5);
+      world.fill(x0 + 6, GY + 1, z0 + 10, x0 + 9, GY + 1, z0 + 13, B.BARRIER); meta.fountains.push({ x: x0 + 8, z: z0 + 12 });
+      meta.city.plaza = { x: x0 + 8, z: z0 + 8, boardX: x0 + 2, boardZ: z0 + 7 };
+      meta.city.labels.push({ text: '❗ MISSIONS', x: x0 + 2, y: GY + 4, z: z0 + 7, scale: 2.6, board: true });
+      meta.city.labels.push({ text: 'VESPER PLAZA', x: x0 + 8, y: GY + 11, z: z0 + 8, scale: 6 });
+    } else if (PARKS.includes(key)) {
+      ground(world, x0, z0, x0 + 15, z0 + 15, B.GRASS);
+      for (const [dx, dz] of [[2, 2], [13, 2], [2, 13], [13, 13]]) tree(world, meta, x0 + dx, z0 + dz, false, .75, R() * 6);
+      for (const [dx, ry] of [[4, Math.PI / 2], [12, -Math.PI / 2]]) meta.kit.push({ m: 'bench', x: x0 + dx, y: GY + 1, z: z0 + 8, ry, s: 4 });
+      cafe(world, meta, x0 + 5, z0 + 4); cafe(world, meta, x0 + 11, z0 + 11, Math.PI / 2);
+      meta.city.buildings.push({ type: 'park', name: 'City Park', x: x0 + 8, z: z0 + 8, door: { x: x0 + 8, z: z0 - 1 }, h: 1 });
+    } else for (let c = 0; c < 2; c++, n++) {
+      // two walk-in buildings per block, one facing north and one facing south
+      let type = n % 13 === 2 && shops < NAMES_SHOP.length ? 'shop' : n % 17 === 4 && houses < NAMES_HOUSE.length ? 'house' : n % 2 ? 'diner' : 'office';
+      const cx = x0 + 8, cz = z0 + (c ? 11 : 4); const where = district(cx, cz);
+      const tall = { central: [23, 14], neon: [11, 9], east: [8, 6], port: [7, 5], hills: [6, 3] }[where] || [8, 4];
+      // the family apartment is the first ordinary building in Eastside
+      const home = !meta.city.home && where === 'east' && type !== 'shop'; if (home) type = 'house';
+      const height = type === 'house' ? 5 : tall[0] + ((R() * tall[1]) | 0);
+      const b = planBuilding(world, meta, { x0: x0 + 1, z0: z0 + (c ? 8 : 1), w: 14, d: 7, height, front: c ? 1 : -1, type, n, where });
+      let name = type === 'shop' ? NAMES_SHOP[shops] : type === 'house' ? NAMES_HOUSE[houses] : type === 'office' ? NAMES_TALL[offices % NAMES_TALL.length] : NAMES_APT[n % NAMES_APT.length];
+      if (home) name = 'Carter Apartment';
+      let sign = type === 'shop' || type === 'house' || (type === 'office' && offices < 8) || (type === 'diner' && diners < 6);
+      // the butcher shop where Marcus Vale holds court
+      if (type === 'diner' && !meta.city.butcher && where === 'east') { name = 'Vale Butchers'; meta.city.butcher = { door: b.door, front: c ? 1 : -1 }; sign = true; }
+      meta.city.buildings.push({ type, name, x: cx, z: cz, door: b.door, inside: b.door, h: b.h });
+      if (type === 'shop') { shops++; meta.city.shops.push({ type: 'general', name, x: cx, z: cz, keeper: b.keeper, face: b.facing, door: b.door }); }
+      if (type === 'house') { const id = 'h' + houses++; meta.city.houses.push({ id, name, price: 1200 + (houses % 4) * 300, x: cx, z: cz, door: b.door, front: c ? 1 : -1, spawn: { x: b.door.x + .5, z: b.door.z + .5 }, bed: b.bed }); if (home) { meta.city.home = meta.city.houses[meta.city.houses.length - 1]; meta.city.home.home = true; } }
+      if (type === 'office') { if (offices < 8) meta.city.clerks.push({ keeper: b.keeper, face: b.facing, name }); offices++; }
+      if (type === 'diner') diners++;
+      const icon = { shop: '🛒 ', house: '🏠 ', diner: '🍽 ', office: '🏢 ' }[type];
+      if (sign) meta.city.labels.push({ text: icon + name, x: cx - .5, y: GY + 5.4, z: c ? z0 + 15.3 : z0 - .3, scale: 3.4 });
+    }
+    // street lamps on the four corners of the block, arms out over the road
+    for (const [dx, dz, ry] of [[.4, .4, 0], [15.6, .4, Math.PI], [.4, 15.6, 0], [15.6, 15.6, Math.PI]]) {
+      meta.kit.push({ m: 'streetlight', x: x0 + dx, y: GY + 1, z: z0 + dz, ry, s: 4 }); meta.city.lamps.push({ x: x0 + dx, z: z0 + dz, ry });
+    }
+  }
+  onProgress && onProgress(.4, 'Building the city…');
+
+  // ------------- palms along the beach
+  for (let z = 20; z < D - 20; z += 9) tree(world, meta, 86 + ((R() * 8) | 0), z + ((R() * 4) | 0), true, .9 + R() * .35, R() * 6);
+  // ------------- edge of town: pavement instead of fields, and an invisible wall so you cannot wander off into it
+  for (let x = SAND; x < W; x++) for (let z = 0; z < D; z++) if (!inBounds(x, z)) world.set(x, GY, z, B.SIDEWALK, false);
+  world.fill(BOUNDS.x1, GY + 1, BOUNDS.z0, BOUNDS.x1, GY + 4, BOUNDS.z1, B.BARRIER);
+  for (const z of [BOUNDS.z0, BOUNDS.z1]) world.fill(0, GY + 1, z, BOUNDS.x1, GY + 4, z, B.BARRIER);
+  onProgress && onProgress(.7, 'Lighting the streets…');
+
+  meta.spawn = { x: meta.city.plaza.x + .5, y: GY + 1, z: meta.city.plaza.z - 2.5 };
+  return meta;
+}
+

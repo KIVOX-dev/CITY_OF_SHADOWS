@@ -1,0 +1,7 @@
+city/ - KayKit City Builder Bits by Kay Lousberg, CC0 (see city/LICENSE.txt).
+diner/ - KayKit Restaurant Bits by Kay Lousberg, CC0 (see diner/LICENSE.txt).
+people/ - modular body and clothing from github.com/NoLimitNexus/game-models (repository description says CC0; its own parts carry no separate licence file, so confirm before publishing).
+people/anim/ - KayKit Character Animations by Kay Lousberg, CC0 (see people/LICENSE-animations.txt).
+
+src/landmarks/ (Eiffel Tower, Tokyo Tower, Big Ben, Statue of Liberty, Sydney Opera House models)
+  From OpenCityMaker by Derek Wang, https://github.com/derek-wangpch/OpenCityMaker, MIT licence (src/landmarks/LICENSE).

@@ -1,0 +1,18 @@
+{
+  "name": "block-world-adventure",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "vite": "^8.4.4"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0"
+  }
+}
