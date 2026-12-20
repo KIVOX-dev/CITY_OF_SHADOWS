@@ -1,4 +1,4 @@
-// Cheat codes, GTA style: press ~ (the key above Tab) or F1 in game, type a code and press Enter.
+// Cheat codes, GTA style: type one while playing, or press ~ (the key above Tab) or F1 to pick from the list.
 import * as THREE from 'three';
 import { Car } from './city.js';
 import { WEAPON_ORDER } from './weapons.js';
@@ -36,8 +36,32 @@ export function runCheat(g, text) {
   g.ui.toast('🎮 ' + hit[2](g), 'good'); g.audio.sfx('levelup'); g.ui.refreshHUD(); return true;
 }
 
+// GTA style: just type a code while playing, no box needed. Letters that belong to the game too (M opens the map,
+// F takes a car) are held back once the typing is clearly heading for a code.
+const ACTIONS = 'MPEFNTRHQCVZ';
+function typing(g) {
+  let typed = '', last = 0, wasMuted = false;
+  addEventListener('keydown', (e) => {
+    if (!g.started || e.repeat || g.ui.current === 'cheats' || !g.player.alive) return;
+    if (/^(Shift|Control|Alt)/.test(e.code)) return;
+    if (!/^Key[A-Z]$/.test(e.code)) { typed = ''; return; }
+    if (e.timeStamp - last > 1500) typed = '';
+    if (!typed) wasMuted = g.audio.muted;
+    last = e.timeStamp; typed = (typed + e.code[3]).slice(-12);
+    const code = CHEATS.find((c) => typed.endsWith(c[0]));
+    if (code) {
+      typed = ''; e.preventDefault(); e.stopImmediatePropagation();
+      if (g.ui.current) { g.paused = false; g.ui.closeAll(); } // the map or pause menu that typing may have opened
+      if (g.audio.muted !== wasMuted) g.audio.toggleMute();
+      runCheat(g, code[0]); return;
+    }
+    const heading = CHEATS.some(([c]) => { for (let n = Math.min(typed.length, c.length - 1); n > 1; n--) if (typed.endsWith(c.slice(0, n))) return true; return false; });
+    if (heading && ACTIONS.includes(e.code[3])) e.stopImmediatePropagation();
+  }, true);
+}
+
 export function setupCheats(g) {
-  g.cheat = {};
+  g.cheat = {}; typing(g);
   const input = document.getElementById('cheatInput'), list = document.getElementById('cheatList');
   const run = (text) => { g.ui.closeAll(); runCheat(g, text); };
   for (const [code, what] of CHEATS) { const d = document.createElement('div'); d.innerHTML = `<b>${code}</b><span>${what}</span>`; d.onclick = () => run(code); list.appendChild(d); }
