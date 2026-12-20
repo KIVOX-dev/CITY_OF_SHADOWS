@@ -41,5 +41,5 @@ export function setupCheats(g) {
   const input = document.getElementById('cheatInput'), list = document.getElementById('cheatList');
   const run = (text) => { g.ui.closeAll(); runCheat(g, text); };
   for (const [code, what] of CHEATS) { const d = document.createElement('div'); d.innerHTML = `<b>${code}</b><span>${what}</span>`; d.onclick = () => run(code); list.appendChild(d); }
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(input.value); else if (e.key === 'Escape') g.ui.closeAll(); else if (e.code === 'Backquote') { e.preventDefault(); g.ui.closeAll(); } });
+  input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') run(input.value); else if (e.key === 'Escape') g.ui.closeAll(); else if (e.code === 'Backquote') { e.preventDefault(); g.ui.closeAll(); } });
 }

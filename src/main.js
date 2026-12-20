@@ -126,11 +126,11 @@ function bindInput() {
   const MOVE = { KeyW: 'w', KeyS: 's', KeyA: 'a', KeyD: 'd', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', ControlLeft: 'ctrl', ControlRight: 'ctrl', KeyH: 'horn' };
   addEventListener('keydown', (e) => {
     const k = e.code; if (k === 'Tab' || k === 'Space' && g.started) e.preventDefault(); if (!g.started || e.repeat) return; const p = g.player;
+    if ((k === 'Backquote' || k === 'F1') && (!g.ui.current || g.ui.current === 'pause') && !g.menuSettings) { e.preventDefault(); if (p.alive) openCheats(); return; }
     if (g.ui.current === 'bigmap' && (k === 'KeyM' || k === 'KeyP')) { g.ui.closeAll(); return; }
     if (k === 'Escape' && g.ui.current === 'pause') { g.paused = false; g.ui.closeAll(); return; }
     if (g.ui.open) { if (g.ui.current === 'shop' && k === 'KeyE') g.ui.closeAll(); return; }
     if (g.story.talking) { g.story.input(k); return; }
-    if (k === 'Backquote' || k === 'F1') { e.preventDefault(); if (p.alive) g.ui.openCheats(); return; }
     if (MOVE[k]) { inp()[MOVE[k]] = 1; if (k.startsWith('Control')) e.preventDefault(); }
     // GTA layout: F gets in and out of cars, E talks and shops (and is the horn at the wheel)
     else if (k === 'KeyF') { if (p.alive) p.useCar(); }
@@ -157,6 +157,8 @@ function bindInput() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && g.started && !g.uiOpen) { g.paused = true; g.ui.openPause(); } });
   setInterval(() => save(true), 30000); addEventListener('beforeunload', () => save(true));
 }
+
+function openCheats() { g.paused = false; g.ui.openCheats(); }
 
 // ---------------------------------------------------------------- game start / menu
 function beginGame(cont) {
@@ -212,7 +214,7 @@ async function boot() {
   $('btnNew').onclick = () => beginGame(false); $('btnContinue').onclick = () => beginGame(true); $('btnSettings').onclick = () => { $('menu').classList.add('hidden'); g.ui.buildSettings(); $('pause').classList.remove('hidden'); g.ui.current = 'pause'; $('btnResume').textContent = 'Back'; g.menuSettings = true; };
   $('btnControls').onclick = () => { $('menu').classList.add('hidden'); g.ui.openControls(); };
   $('btnResume').onclick = () => { if (g.menuSettings) { g.menuSettings = false; $('pause').classList.add('hidden'); g.ui.current = null; g.uiOpen = false; $('btnResume').textContent = 'Resume'; g.menuOpen(); return; } g.paused = false; g.ui.closeAll(); };
-  $('btnSave').onclick = () => save(); $('btnQuit').onclick = () => { toMenu(); };
+  $('btnSave').onclick = () => save(); $('btnCheats').onclick = () => { if (!g.menuSettings) openCheats(); }; $('btnQuit').onclick = () => { toMenu(); };
   document.addEventListener('click', () => audio.init(), { once: false });
   $('loading').classList.add('hidden'); g.menuOpen(); loop();
   // menu music needs a gesture: start on first interaction

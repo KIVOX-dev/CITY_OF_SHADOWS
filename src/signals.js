@@ -18,6 +18,7 @@ export class Signals {
         heads.push({ x: rc[a] - dx * 3.7 - dz * 3.7, z: rz[b] - dz * 3.7 + dx * 3.7, ry: Math.atan2(-dx, -dz), axis: dx ? 'ew' : 'ns' });
       }
     }
+    this.poles = [...heads, ...g.meta.city.lamps]; // posts that cars cannot drive through
     const dummy = new THREE.Object3D();
     const instances = (geometry, material, list, y, out = 0) => {
       const im = new THREE.InstancedMesh(geometry, material, list.length); g.scene.add(im);

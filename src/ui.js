@@ -45,7 +45,7 @@ export class UI {
 
   // ------------------------------------------------------------- panels
   closeAll() { for (const id of ['shop', 'travel', 'pause', 'controls', 'bigmap', 'cheats']) $(id).classList.add('hidden'); this.current = null; if (this.g.started) { this.g.uiOpen = false; this.g.requestPointer(); } }
-  _open(id) { this.closeAll(); $(id).classList.remove('hidden'); this.current = id; this.g.uiOpen = true; this.g.releasePointer(); this.g.audio.sfx('open'); this.g.player.lmb = false; this.g.player.rmb = false; }
+  _open(id) { for (const other of ['shop', 'travel', 'pause', 'controls', 'bigmap', 'cheats']) $(other).classList.add('hidden'); $(id).classList.remove('hidden'); this.current = id; this.g.uiOpen = true; this.g.releasePointer(); this.g.audio.sfx('open'); this.g.player.lmb = false; this.g.player.rmb = false; }
   openShop(name) { this._open('shop'); $('shopTitle').textContent = '🛒 ' + name; this.renderShop(); }
   renderShop() {
     const p = this.g.player, list = $('shopBuy'); list.innerHTML = '';
