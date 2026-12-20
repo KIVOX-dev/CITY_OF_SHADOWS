@@ -104,6 +104,34 @@ function skyline(group) {
   group.add(mesh); return material;
 }
 
+// A pair of glazed doors in every doorway. They swing inwards when you walk up; the doorway itself is never blocked.
+function doorLeaf() {
+  const part = (w, h, d, x, y, z, color) => painted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
+  const wood = 0x5a3522, glass = 0x35566e, brass = 0xe0b04a;
+  return mergeGeometries([
+    part(.12, 2.96, .12, .06, 1.48, 0, wood), part(.12, 2.96, .12, .92, 1.48, 0, wood), part(.74, .18, .12, .49, 2.87, 0, wood), part(.74, .14, .12, .49, 1.12, 0, wood),
+    part(.74, 1.05, .09, .49, .525, 0, wood), part(.74, 1.59, .05, .49, 1.985, 0, glass), part(.06, .3, .22, .84, 1.3, 0, brass),
+  ]);
+}
+class Doors {
+  constructor(structures, group) {
+    this.list = []; for (const s of structures) for (const side of [0, 1]) this.list.push({ x: s.door0 + side * 2, z: s.fz + .5 + s.front * .35, cx: s.door0 + 1, side, front: s.front, open: 0 });
+    this.mesh = new THREE.InstancedMesh(doorLeaf(), new THREE.MeshLambertMaterial({ vertexColors: true }), this.list.length); this.mesh.frustumCulled = false; group.add(this.mesh);
+    this.dummy = new THREE.Object3D(); this.moving = new Set(); this.list.forEach((d, i) => this.pose(d, i));
+  }
+  pose(d, i) {
+    const o = this.dummy; o.position.set(d.x, GY + 1, d.z); o.rotation.y = d.side ? Math.PI - d.front * d.open * 1.6 : d.front * d.open * 1.6; o.updateMatrix(); this.mesh.setMatrixAt(i, o.matrix); this.mesh.instanceMatrix.needsUpdate = true;
+  }
+  update(at) {
+    if (!at) return;
+    this.list.forEach((d, i) => { const near = Math.abs(at.x - d.cx) < 3 && Math.abs(at.z - d.z) < 3.4; if (near || d.open > 0) this.moving.add(i); });
+    for (const i of this.moving) {
+      const d = this.list[i]; const near = Math.abs(at.x - d.cx) < 3 && Math.abs(at.z - d.z) < 3.4;
+      d.open = near ? Math.min(1, d.open + .08) : Math.max(0, d.open - .05); this.pose(d, i); if (!near && !d.open) this.moving.delete(i);
+    }
+  }
+}
+
 export class Scenery {
   constructor(g) {
     this.group = new THREE.Group(); g.scene.add(this.group); const meta = g.meta; const dummy = new THREE.Object3D();
@@ -143,6 +171,7 @@ export class Scenery {
     for (const [z0, z1] of [[-400, 0], [D, D + 400]]) { sheet(0, z0, 56, z1, SEA + .85, 0x2a6f9e); sheet(56, z0, W, z1, GY + .9, 0x4a4d56); }
     this.backdrop = skyline(this.group);
     // walk-in buildings, their neon and the lamp bulbs
+    this.doors = new Doors(meta.structures, this.group);
     const built = renderBuildings(meta.structures, meta.boxes, this.group); this.neon = built.tubes; this.window = built.window; this.sectors.push(...built.sectors);
     const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), meta.city.lamps.length);
     meta.city.lamps.forEach((l, i) => { dummy.position.set(l.x - Math.cos(l.ry) * .85, GY + 4.55, l.z + Math.sin(l.ry) * .85); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); bulbs.setMatrixAt(i, dummy.matrix); });
@@ -150,6 +179,7 @@ export class Scenery {
   }
 
   update(daylight, at, range) {
+    this.doors.update(at);
     if (at) for (const s of this.sectors) s.group.visible = Math.hypot(s.x - at.x, s.z - at.z) < range + 52;
     this.window.color.setScalar(1.05 - daylight * .55); this.backdrop.emissiveIntensity = 1 - daylight * .85;
     for (const n of this.neon) n.m.color.copy(n.base).multiplyScalar(1.25 - daylight * .45);

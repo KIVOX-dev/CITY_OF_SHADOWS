@@ -21,7 +21,7 @@ Click the game to capture the mouse. Press **Esc** to pause.
 
 - **Story:** a playable prologue and Act I (Missions 1–5), with dialogue and choices. The later acts are not built yet.
 - **City:** Central Vesper, Eastside, Neon Coast, West Hills, Iron Port and a beach, with landmarks from Paris, London, New York, Sydney and Tokyo.
-- **Buildings:** walk into ground floors, buy from shops and buy houses.
+- **Buildings:** doors open as you walk up; go into ground floors, buy from shops and buy houses.
 - **Driving:** traffic with visible drivers, working traffic lights, carjacking and a car radio.
 - **Police:** a five-star wanted level with police cars and officers.
 - **Combat:** fists, baseball bat, pistol, SMG and shotgun.
