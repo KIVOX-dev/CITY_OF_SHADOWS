@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { B } from './blocks.js';
 import { GY } from './world.js';
+import { furnish } from './interiors.js';
 import { makeAds } from './billboards.js';
 
 // each district has its own walls: glass-dark towers downtown, brick in Eastside, pale villas in West Hills
@@ -32,37 +33,12 @@ export function planBuilding(world, meta, o) {
   world.fill(x0 + 1, GY, z0 + 1, x1 - 1, GY, z1 - 1, type === 'house' ? B.PLANKS : B.CONC_TAN);
   world.set(door0, GY, fz, B.CONC_TAN, false); world.set(door0 + 1, GY, fz, B.CONC_TAN, false);
   const palette = WALLS[o.where] || WALLS.east; const color = palette[o.n % palette.length];
-  meta.structures.push({ ...o, color, awning: AWNING[o.n % AWNING.length], neon: NEON[o.n % NEON.length], door0, fz });
+  const st = { ...o, color, awning: AWNING[o.n % AWNING.length], neon: NEON[o.n % NEON.length], door0, fz }; meta.structures.push(st);
 
   // furniture: rows are counted from the front wall towards the back
-  const row = (i) => fz - front * (1 + i), back = d - 3, cx = x0 + w / 2;
-  const solid = (a, i, b = a) => world.fill(a, y, row(i), b, y, row(i), B.BARRIER);
-  const kit = (m, x, i, up = 0, s = 1, ry = 0, dz = 0) => meta.kit.push({ m: 'diner/' + m, x, y: y + up, z: row(i) + .5 + dz, ry, s });
-  const box = (bx, by, bz, bw, bh, bd, c) => meta.boxes.push({ x: bx, y: y + by, z: bz, w: bw, h: bh, d: bd, c });
-  const facing = front > 0 ? 0 : Math.PI; let keeper = null, bed = null;
-  if (type === 'shop') {
-    const inset = w >= 10 ? 3 : 2, a = x0 + inset, b = x1 - inset; solid(a, back - 1, b);
-    for (let x = a; x < b; x += 2) kit('kitchencounter_straight_A', x + 1, back - 1, 0, 1, facing);
-    kit('menu', a + .7, back - 1, 1, .6, facing); kit('food_burger', cx + 1.2, back - 1, 1, .5); kit('ketchup', cx - 1.2, back - 1, 1, .45); kit('mustard', cx - 1.6, back - 1, 1, .45);
-    for (const x of [x0 + 1, x1 - 1]) { solid(x, back); solid(x, back - 1); kit('crate_buns', x + .5, back, 0, .5); kit('crate_tomatoes', x + .5, back - 1, 0, .5); }
-    keeper = { x: cx, z: row(back) + .5 };
-  } else if (type === 'diner') {
-    for (const x of w >= 12 ? [x0 + 2, x0 + 4, x1 - 4, x1 - 2] : [x0 + 1, x1 - 1]) {
-      solid(x, back - 1); kit('table_round_B', x + .5, back - 1, 0, .65); kit('food_burger', x + .3, back - 1, .65, .4); kit('ketchup', x + .75, back - 1, .65, .4);
-      kit('chair_A', x + .5, back - 1, 0, .75, 0, -front * -.95); kit('chair_A', x + .5, back - 1, 0, .75, Math.PI, front * -.95);
-    }
-  } else if (type === 'house') {
-    const bx = x0 + 1; solid(bx, back, bx + 1); const bz = row(back) + .5;
-    box(bx + 1, .25, bz, 2, .5, .95, 0x8a5a3a); box(bx + 1.1, .58, bz, 1.75, .18, .9, 0xd8486a); box(bx + .35, .68, bz, .45, .16, .7, 0xffffff);
-    bed = { x: bx + 1, z: bz };
-    solid(x1 - 2, back); kit('table_round_B', x1 - 1.5, back, 0, .65); kit('food_burger', x1 - 1.5, back, .65, .45); kit('chair_A', x1 - 2.6, back, 0, .75, Math.PI / 2);
-    box(cx, .02, row(1) + .5, 3.4, .04, 1.8, 0x4a78b0);
-  } else {
-    const a = w >= 10 ? 4 : 2; solid(x0 + a, back - 1, x1 - a);
-    box(cx, .5, row(back - 1) + .5, w - a * 2, 1, .9, 0x6a4a3a); box(cx, 1.03, row(back - 1) + .5, w - a * 2 + .3, .08, 1.1, 0xe8d8c0);
-    box(cx - 1, 1.35, row(back - 1) + .5, .7, .5, .08, 0x20242c); keeper = { x: cx, z: row(back) + .5 };
-    for (const x of [x0 + 1, x1 - 1]) { solid(x, 0); kit('chair_A', x + .5, 0, 0, .85, x < cx ? Math.PI / 2 : -Math.PI / 2); }
-  }
+  const row = (i) => fz - front * (1 + i), back = d - 3, facing = front > 0 ? 0 : Math.PI;
+  const inside = furnish({ world, meta, x0, x1, w, d, front, fz, y, row, back, door0, n: o.n }, o.theme || (type === 'shop' ? 'grocery' : type === 'house' ? 'house0' : 'cafe'));
+  st.inner = inside.inner; const keeper = inside.keeper, bed = inside.bed;
   return { door: { x: door0 + .5, z: fz + front }, keeper, bed, facing, h: Math.max(5, height) };
 }
 
@@ -102,8 +78,8 @@ export function renderBuildings(structures, boxes, group) {
     }
     piece(walls, door0 + 1, Y + 3.5, fz + .5, 2, 1, 1, color);
     // inside walls are lit, so rooms are not gloomy
-    piece(inside, mx, Y + 2, backZ + .5 + front * .52, w - 2, 4, .04, TRIM); piece(inside, mx, Y + 3.98, mz, w - 2, .06, d - 2, 0xf2ece0);
-    for (const x of [x0 + 1.02, x1 - 1.02]) piece(inside, x, Y + 2, mz, .04, 4, d - 2, TRIM);
+    const wallIn = s.inner ?? TRIM; piece(inside, mx, Y + 2, backZ + .5 + front * .52, w - 2, 4, .04, wallIn); piece(inside, mx, Y + 3.98, mz, w - 2, .06, d - 2, 0xf2ece0);
+    for (const x of [x0 + 1.02, x1 - 1.02]) piece(inside, x, Y + 2, mz, .04, 4, d - 2, wallIn);
     for (let x = x0 + 3; x < x1 - 2; x += 4) piece(inside, x, Y + 3.9, mz, .9, .08, .5, 0xfff6c8);
     // upper floors
     const top = Y + height; const list = STYLES[s.where] || STYLES.east; let style = s.type === 'house' ? 'grid' : list[(s.n + (s.n >> 3)) % list.length];
@@ -167,7 +143,7 @@ export function renderBuildings(structures, boxes, group) {
     if (s.type === 'shop' || s.type === 'diner') for (let x = x0 + .5, i = 0; x < x1; x += 1, i++) piece(walls, x, Y + 3.55, zf + front * .5, 1, .12, 1, i % 2 ? TRIM : s.awning);
     if (!neon.has(s.neon)) neon.set(s.neon, []); const tube = neon.get(s.neon); tube.push(new THREE.BoxGeometry(w - 1, .14, .14).translate(mx, waist - .4, zf + front * .12));
   }
-  for (const b of boxes) piece(sector(b.x, b.z).walls, b.x, b.y, b.z, b.w, b.h, b.d, b.c);
+  for (const b of boxes) piece(sector(b.x, b.z).detail, b.x, b.y, b.z, b.w, b.h, b.d, b.c);
 
   const solid = new THREE.MeshLambertMaterial({ vertexColors: true }), indoor = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x55504a });
   const pane = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .45, depthWrite: false }), window = new THREE.MeshBasicMaterial({ vertexColors: true });

@@ -30,6 +30,20 @@ const CHEATS = [
   ['SUN', 'Stop the rain', (g) => { g.env.rainTarget = 0; g.env.rain = 0; g.env.weatherTimer = 300; return 'Clear skies'; }],
 ];
 
+// Vice City code names (typed from memory, so a few may be off). Where this game has the same thing they do it; the rest
+// are accepted by name only.
+const SAME_AS = {
+  THUGSTOOLS: 'GUNS', PROFESSIONALTOOLS: 'GUNS', NUTTERTOOLS: 'GUNS', ASPIRINE: 'HEALTH', PRECIOUSPROTECTION: 'HEALTH',
+  YOUWONTTAKEMEALIVE: 'WANTED', LEAVEMEALONE: 'CLEAR', PANZER: 'CAR', TRAVELINSTYLE: 'CAR', GETTHEREFAST: 'CAR', GETTHEREVERYFASTINDEED: 'CAR',
+  GETTHEREAMAZINGLYFAST: 'CAR', THELASTRIDE: 'CAR', ROCKANDROLLCAR: 'CAR', RUBBISHCAR: 'CAR', AHAIRDRESSERSCAR: 'CAR',
+  ALOVELYDAY: 'SUN', APLEASANTDAY: 'SUN', CATSANDDOGS: 'RAIN', ONSPEED: 'FAST',
+};
+const NAME_ONLY = ['ICANTTAKEITANYMORE', 'MIAMITRAFFIC', 'CANTSEEATHING', 'LIFEISPASSINGMEBY', 'BOOOOORING', 'BIGBANG', 'CHICKSWITHGUNS', 'FANNYMAGNET',
+  'WELOVEOURDICK', 'STILLLIKEDRESSINGUP', 'ILIKEDRESSINGUP', 'LOOKLIKELANCE', 'MYSONISALAWYER', 'NOBODYLIKESME', 'OURGODGIVENRIGHTTOBEARARMS', 'GRIPISEVERYTHING',
+  'GREENLIGHT', 'SEAWAYS', 'COMEFLYWITHME', 'WHEELSAREALLINEED', 'NASTYLIMBSCHEAT', 'DEEPFRIEDMARSBARS', 'CERTAINDEATH', 'PROGRAMMER', 'CHEATSHAVEBEENCRACKED', 'WHERESTHEFUNERAL'];
+for (const [name, like] of Object.entries(SAME_AS)) CHEATS.push([name, 'Vice City code, same as ' + like, CHEATS.find((c) => c[0] === like)[2]]);
+for (const name of NAME_ONLY) CHEATS.push([name, 'Vice City code (name only, no effect yet)', () => name + ': accepted, no effect in this city yet']);
+
 export function runCheat(g, text) {
   const hit = CHEATS.find((c) => c[0] === text.trim().toUpperCase());
   if (!hit) { g.ui.toast('No such cheat code.', 'warn'); g.audio.sfx('error'); return false; }
@@ -47,8 +61,8 @@ function typing(g) {
     if (!/^Key[A-Z]$/.test(e.code)) { typed = ''; return; }
     if (e.timeStamp - last > 1500) typed = '';
     if (!typed) wasMuted = g.audio.muted;
-    last = e.timeStamp; typed = (typed + e.code[3]).slice(-12);
-    const code = CHEATS.find((c) => typed.endsWith(c[0]));
+    last = e.timeStamp; typed = (typed + e.code[3]).slice(-30);
+    const code = CHEATS.filter((c) => typed.endsWith(c[0])).sort((a, b) => b[0].length - a[0].length)[0]; // GETTHEREFAST ends in FAST: the longer code wins
     if (code) {
       typed = ''; e.preventDefault(); e.stopImmediatePropagation();
       if (g.ui.current) { g.paused = false; g.ui.closeAll(); } // the map or pause menu that typing may have opened

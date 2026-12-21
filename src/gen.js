@@ -5,7 +5,11 @@ import { W, D, GY, CITY, SAND, BOUNDS, inBounds, district } from './world.js';
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const NAMES_TALL = ['Sky Tower', 'Apex Plaza', 'Nova Offices', 'Coral Hotel', 'Titan Center', 'Aurora Tower', 'Ocean Bank', 'Zenith Hall'];
-const NAMES_APT = ['Maple Apartments', 'Harbor Lofts', 'Sunset Flats', 'Brick Court', 'Elm Residence', 'Park View Flats'];
+// what each kind of building is like inside (see interiors.js)
+const SHOP_THEME = { 'Corner Store': 'grocery', 'Eastside Market': 'produce', 'Burger Barn': 'burger', 'Tool Depot': 'hardware', 'Fresh Foods': 'produce', 'Gear Garage': 'garage', 'Surf Shack': 'surf', 'Night Owl': 'bar', 'Lucky Mart': 'lucky', 'Port Supplies': 'hardware', 'Sol Pharmacy': 'pharmacy', 'Vesper Arms': 'guns', 'Kite Deli': 'deli', 'Midnight Goods': 'pawn' };
+const OFFICE_THEME = { 'Sky Tower': 'corporate', 'Apex Plaza': 'plaza', 'Nova Offices': 'tech', 'Coral Hotel': 'hotel', 'Titan Center': 'security', 'Aurora Tower': 'gallery', 'Ocean Bank': 'bank', 'Zenith Hall': 'hall' };
+const BUSINESSES = [['Maple Cafe', 'cafe'], ['Harbor Lofts', 'lobby'], ['Cut & Shave', 'barber'], ['Iron Gym', 'gym'], ['Spin Cycle', 'laundry'], ['Page Turner Books', 'books'], ['La Terraza', 'restaurant'], ['The Blue Note', 'pub'], ['Petal Florist', 'florist'], ['NetNode Cafe', 'internet'], ['Brick Court', 'lobby'], ['Sunset Grill', 'restaurant']];
+const ICONS = { cafe: '☕ ', lobby: '🏠 ', barber: '✂ ', gym: '💪 ', laundry: '🧺 ', books: '📚 ', restaurant: '🍽 ', pub: '🍺 ', florist: '🌸 ', internet: '💻 ', butcher: '🥩 ' };
 const NAMES_SHOP = ['Corner Store', 'Eastside Market', 'Burger Barn', 'Tool Depot', 'Fresh Foods', 'Gear Garage', 'Surf Shack', 'Night Owl', 'Lucky Mart', 'Port Supplies', 'Sol Pharmacy', 'Vesper Arms', 'Kite Deli', 'Midnight Goods'];
 const NAMES_HOUSE = ['Willow House', 'Oak Cottage', 'Pine Villa', 'Birch Home'];
 // half width, half depth and height of each building model, in model units (1 unit = 4 blocks)
@@ -111,18 +115,24 @@ export function generateStructures(world, onProgress) {
         // the family apartment is the first roomy ordinary building in Eastside
         const home = !meta.city.home && where === 'east' && type !== 'shop' && roomy; if (home) type = 'house';
         const height = type === 'house' ? 5 : tall[0] + ((R() * tall[1]) | 0);
-        const b = planBuilding(world, meta, { x0: lot.x, z0: lot.z, w, d, height, front, type, n, where });
-        let name = type === 'shop' ? NAMES_SHOP[shops] : type === 'house' ? NAMES_HOUSE[houses] : type === 'office' ? NAMES_TALL[offices % NAMES_TALL.length] : NAMES_APT[n % NAMES_APT.length];
-        if (home) name = 'Carter Apartment';
-        let sign = type === 'shop' || type === 'house' || (type === 'office' && offices < 8) || (type === 'diner' && diners < 6);
+        // its name and kind of interior come first, since the room is furnished to match
+        let name, theme;
+        if (home) { name = 'Carter Apartment'; theme = 'home'; }
+        else if (type === 'shop') { name = NAMES_SHOP[shops]; theme = SHOP_THEME[name]; }
+        else if (type === 'house') { name = NAMES_HOUSE[houses]; theme = 'house' + houses; }
+        else if (type === 'office') { name = NAMES_TALL[offices % NAMES_TALL.length]; theme = OFFICE_THEME[name]; }
+        else [name, theme] = BUSINESSES[diners % BUSINESSES.length];
+        let sign = type === 'shop' || type === 'house' || (type === 'office' && offices < 8) || (type === 'diner' && diners < 14);
         // the butcher shop where Marcus Vale holds court
-        if (type === 'diner' && !meta.city.butcher && where === 'east' && roomy) { name = 'Vale Butchers'; meta.city.butcher = { door: b.door, front }; sign = true; }
+        const butcher = type === 'diner' && !meta.city.butcher && where === 'east' && roomy; if (butcher) { name = 'Vale Butchers'; theme = 'butcher'; sign = true; }
+        const b = planBuilding(world, meta, { x0: lot.x, z0: lot.z, w, d, height, front, type, n, where, theme });
+        if (butcher) meta.city.butcher = { door: b.door, front };
         meta.city.buildings.push({ type, name, x: cx, z: cz, door: b.door, inside: b.door, h: b.h });
         if (type === 'shop') { shops++; meta.city.shops.push({ type: 'general', name, x: cx, z: cz, keeper: b.keeper, face: b.facing, door: b.door }); }
         if (type === 'house') { const id = 'h' + houses++; meta.city.houses.push({ id, name, price: 1200 + (houses % 4) * 300, x: cx, z: cz, door: b.door, front, spawn: { x: b.door.x + .5, z: b.door.z + .5 }, bed: b.bed }); if (home) { meta.city.home = meta.city.houses[meta.city.houses.length - 1]; meta.city.home.home = true; } }
         if (type === 'office') { if (offices < 8) meta.city.clerks.push({ keeper: b.keeper, face: b.facing, name }); offices++; }
         if (type === 'diner') diners++;
-        const icon = { shop: '🛒 ', house: '🏠 ', diner: '🍽 ', office: '🏢 ' }[type];
+        const icon = ICONS[theme] || { shop: '🛒 ', house: '🏠 ', diner: '🍽 ', office: '🏢 ' }[type];
         if (sign) meta.city.labels.push({ text: icon + name, x: lot.x + w / 2 - .5, y: GY + 5.4, z: front > 0 ? lot.z + d + .3 : lot.z - 1.3, scale: 3.4 });
         n++;
       }
