@@ -111,7 +111,7 @@ export class MissionGiver extends Shopkeeper {
 // A driver who has just been pulled out: hits the ground, gets up and runs.
 export class Ejected extends Human {
   constructor(g, x, z, police) {
-    super(g, police ? { parts: { hair: 'hair_short', top: 'top_long', bottom: 'bottom_trousers', boots: 'boots_low', hat: 'hat_cap' }, colors: { shirt: 0x1f3a8a, trousers: 0x141c3a, hat: 0x141c3a } } : randomLook());
+    super(g, randomLook(police ? 'police' : undefined));
     this.type = 'npc'; this.pos.set(x, GY + 1, z); this.downT = 1.8; this.life = 0; this.model.play('Die', .1, true);
   }
   onHurt() { this.g.police.crime(1); }

@@ -5,15 +5,14 @@ import { Entity, Thug } from './entities.js';
 import { makePerson, randomLook } from './people.js';
 
 const $ = (id) => document.getElementById(id);
-const look = (hair, top, shirt, extra = {}) => ({ parts: { hair, top, bottom: 'bottom_trousers', boots: 'boots_low', beard: extra.beard ? 'beard_short' : null }, colors: { skin: extra.skin ?? 0xc68e63, hair: extra.hair ?? 0x1c1410, shirt, trousers: extra.trousers ?? 0x1c1f2a, boots: 0x141416, belt: 0x15100c, linen: 0xe8e2d6 } });
-const CAST = {
-  daniel: look('hair_short', 'top_long', 0x23262e, { beard: true }),
-  suit: look('hair_balding', 'top_long', 0x101014),
-  ryan: look('hair_tousled', 'top_long', 0x8a2431),
-  mom: look('hair_bun', 'top_long', 0x55606e, { hair: 0x4a4038, skin: 0xe0ac80 }),
-  marcus: look('hair_short', 'top_tee', 0x151515, { beard: true, skin: 0x9a6440 }),
-  mike: look('hair_short', 'top_tee', 0x6a7a52, { skin: 0x9a6440, trousers: 0x3a3020 }),
-  morgan: look('hair_ponytail', 'top_long', 0x33415c, { skin: 0xe0ac80, hair: 0x3a2a20 }),
+export const CAST = {
+  daniel: 'Male_Adult_04', // the player's own face, dark hoodie
+  suit: 'Business_Male_04',
+  ryan: 'Male_Adult_06',
+  mom: 'Female_Adult_09',
+  marcus: 'Male_Adult_12',
+  mike: 'Male_Adult_11',
+  morgan: 'Female_Adult_15',
 };
 
 class Actor extends Entity {

@@ -8,12 +8,12 @@ import { Particles, Environment } from './fx.js';
 import { loadPeople } from './people.js';
 import { loadScenery, Scenery } from './scenery.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Player } from './player.js';
+import { Player, PLAYER_LOOK } from './player.js';
 import { CityManager } from './city.js';
 import { Police } from './police.js';
 import { UI } from './ui.js';
 import { CityMap } from './map.js';
-import { Story } from './story.js';
+import { Story, CAST } from './story.js';
 import { setupCheats } from './cheats.js';
 import { WEAPON_ORDER } from './weapons.js';
 import { setupTouch, isTouch } from './touch.js';
@@ -204,7 +204,7 @@ function loop() {
 // ---------------------------------------------------------------- boot
 async function boot() {
   const bar = $('loadBar'), txt = $('loadText'); const set = (f, t) => { bar.style.width = Math.round(f * 100) + '%'; if (t) txt.textContent = t; };
-  resize(); set(.02, 'Loading characters…'); const [people] = await Promise.all([loadPeople(new GLTFLoader()), loadScenery()]); if (!people) throw new Error('characters failed to load');
+  resize(); set(.02, 'Loading characters…'); const [people] = await Promise.all([loadPeople(null, [PLAYER_LOOK, ...Object.values(CAST)]), loadScenery()]); if (!people) throw new Error('characters failed to load');
   const atlas = buildAtlas();
   g.world = new World(scene, atlas.texture); g.fx = new Particles(scene); g.env = new Environment(scene, camera);
   await g.world.generate((f, t) => set(.05 + f * .35, t)); set(.42, 'Building the city…'); await new Promise((r) => setTimeout(r, 10));

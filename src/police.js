@@ -5,10 +5,10 @@ import { Human } from './entities.js';
 import { Car } from './city.js';
 
 const V = THREE.Vector3;
-const OFFICER = { parts: { hair: 'hair_short', top: 'top_long', bottom: 'bottom_trousers', boots: 'boots_low', hat: 'hat_cap' }, colors: { skin: 0xd8a478, hair: 0x2a1a10, shirt: 0x1f3a8a, trousers: 0x141c3a, boots: 0x0c0c0e, hat: 0x141c3a, linen: 0x8fb2ff, belt: 0x0c0c0e } };
+import { randomLook } from './people.js';
 
 export class Cop extends Human {
-  constructor(g, x, z) { super(g, OFFICER, 60); this.type = 'cop'; this.pos.set(x, GY + 1, z); this.shootT = 1.5; }
+  constructor(g, x, z) { super(g, randomLook('police'), 60); this.type = 'cop'; this.pos.set(x, GY + 1, z); this.shootT = 1.5; }
   onHurt() { this.g.police.crime(1); }
   die() { super.die(); this.g.police.crime(1); }
   update(dt) {

@@ -49,7 +49,7 @@ function glaze(root) {
 function seatDriver(group, look) {
   const person = makePerson(look, 1.5); if (!person) return null;
   person.play('Sit', 0); person.update(.5); group.add(person.group);
-  person.group.updateMatrixWorld(true); const head = new THREE.Vector3(); person.group.getObjectByName('head').getWorldPosition(head); group.worldToLocal(head);
+  person.group.updateMatrixWorld(true); const head = new THREE.Vector3(); person.group.getObjectByName('Bip01_Head').getWorldPosition(head); group.worldToLocal(head);
   person.group.position.set(.34 - head.x, .86 - head.y, -.05 - head.z); return person.group;
 }
 

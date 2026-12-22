@@ -37,7 +37,7 @@ export class Car extends Entity {
   constructor(g, a, b, dir, kind) {
     super(g, { w: 2, h: 1.5 }); this.type = 'car'; this.rc = g.meta.city.roadCenters.map((v) => v + .5); this.rz = g.meta.city.roadZ.map((v) => v + .5); this.model = makeCar(kind); this.group.add(this.model.group); this.kind = kind;
     this.a = a; this.b = b; this.dir = dir; this.ta = a + DIRS[dir][0]; this.tb = b + DIRS[dir][1]; this.speed = 0; this.cruise = rand(7, 10); this.driver = false; this.parked = false; this.parkedT = 0; this.occupied = true; this.chase = false; this.rank = Math.random(); this.waited = 0; this.push = 0;
-    this.driverLook = randomLook(kind === 'police' ? 0x24427a : undefined);
+    this.driverLook = randomLook(kind === 'police' ? 'police' : undefined);
     this.pos.set(this.rc[a], GY + 1, this.rz[b]); this.snapLane(); this.yaw = DIR_YAW[dir]; this.hornT = 0;
   }
   lane(dir) { const L = 1.5; return dir === 0 ? { z: this.rz[this.b] + L } : dir === 2 ? { z: this.rz[this.b] - L } : dir === 1 ? { x: this.rc[this.a] - L } : { x: this.rc[this.a] + L }; }
