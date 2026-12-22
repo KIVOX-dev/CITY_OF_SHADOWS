@@ -7,7 +7,7 @@ import { WEAPONS, WEAPON_ORDER } from './weapons.js';
 
 const V = THREE.Vector3; const rand = (a, b) => a + Math.random() * (b - a);
 // Alex Carter: black leather jacket, short beard
-export const PLAYER_LOOK = { parts: { hair: 'hair_short', top: 'top_long', bottom: 'bottom_trousers', boots: 'boots_low', beard: 'beard_short' }, colors: { skin: 0xc68e63, hair: 0x140e0a, shirt: 0x1b1b20, trousers: 0x202634, boots: 0x101012, belt: 0x3a2a20, linen: 0xd8d2c4 } };
+export const PLAYER_LOOK = 'Male_Adult_04';
 export const newStats = () => ({ act: 0, flags: {}, kills: 0, missions: 0, story: 0, deaths: 0, busted: 0, playTime: 0 });
 
 // simple gun and bat shapes, built pointing along +z, in the character model's own units
