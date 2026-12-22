@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-capable" content="yes" /><meta name="theme-color" content="#0b0e18" />
 <title>City of Shadows</title>
 <style>
   :root { --ink:#10131f; --panel:rgba(14,18,32,.88); --line:rgba(255,255,255,.14); --gold:#ffd23a; --accent:#5ad0ff; --good:#5adf6a; --bad:#ff5a5a; }
@@ -76,6 +77,49 @@
   .dest { display:flex; align-items:center; gap:14px; padding:12px 16px; border:2px solid #3a4468; border-radius:10px; margin-bottom:8px; background:#171d33; cursor:pointer; min-width:420px; pointer-events:auto; } .dest:hover { border-color:var(--accent); background:#1f2848; } .dest .e { font-size:30px; } .dest b { display:block; font-size:17px; } .dest span { opacity:.7; font-size:13px; }
   #death { background:radial-gradient(transparent 20%,rgba(120,0,10,.85)); flex-direction:column; gap:10px; z-index:55; pointer-events:none; } #death h1 { font-size:60px; margin:0; text-shadow:0 5px 0 #000; letter-spacing:6px; } #death p { font-size:22px; margin:0; }
   #end { background:rgba(0,0,0,.72); flex-direction:column; gap:10px; z-index:58; text-align:center; } #end h1 { font-size:72px; margin:0; letter-spacing:8px; text-shadow:0 6px 0 #000,0 0 40px currentColor; } #end p { margin:0; font-size:20px; }
+  /* ---------------- touch / phone ---------------- */
+  html,body { touch-action:none; overscroll-behavior:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  #touch { position:fixed; inset:0; z-index:11; touch-action:none; } #touch .tb, #touch #stickBase { position:absolute; }
+  #stickBase { width:110px; height:110px; margin:-55px 0 0 -55px; border-radius:50%; background:#ffffff14; border:2px solid #ffffff44; opacity:0; pointer-events:none; } #stickBase.on { opacity:1; }
+  #stickKnob { position:absolute; left:50%; top:50%; width:50px; height:50px; border-radius:50%; background:#ffffff66; transform:translate(-50%,-50%); }
+  .tb { display:flex; align-items:center; justify-content:center; width:54px; height:54px; border-radius:50%; background:#0009; border:2px solid #ffffff55; font-size:22px; font-weight:900; color:#fff; text-shadow:0 2px 0 #000; }
+  .tb.down,.tb.active { background:#5ad0ff99; border-color:#fff; transform:scale(.92); }
+  #tFire { width:84px; height:84px; right:calc(18px + env(safe-area-inset-right)); bottom:calc(60px + env(safe-area-inset-bottom)); font-size:34px; background:#ff3f6caa; }
+  #tJump { right:calc(112px + env(safe-area-inset-right)); bottom:calc(40px + env(safe-area-inset-bottom)); }
+  #tAct { right:calc(112px + env(safe-area-inset-right)); bottom:calc(104px + env(safe-area-inset-bottom)); background:#ffd23a99; }
+  #tCar { right:calc(24px + env(safe-area-inset-right)); bottom:calc(158px + env(safe-area-inset-bottom)); }
+  #tWeapon { right:calc(92px + env(safe-area-inset-right)); bottom:calc(168px + env(safe-area-inset-bottom)); width:46px; height:46px; }
+  #tAim { right:calc(176px + env(safe-area-inset-right)); bottom:calc(80px + env(safe-area-inset-bottom)); width:46px; height:46px; }
+  #tCrouch { left:calc(14px + env(safe-area-inset-left)); bottom:calc(14px + env(safe-area-inset-bottom)); width:46px; height:46px; }
+  #tBoost { right:calc(176px + env(safe-area-inset-right)); bottom:calc(80px + env(safe-area-inset-bottom)); width:46px; height:46px; display:none; }
+  #tPause,#tMap,#tView,#tRadio { top:calc(8px + env(safe-area-inset-top)); width:40px; height:40px; font-size:18px; }
+  #tPause { left:50%; margin-left:-62px; } #tMap { left:50%; margin-left:-20px; } #tView { left:50%; margin-left:22px; } #tRadio { left:50%; margin-left:64px; display:none; }
+  #touch.incar #tBoost,#touch.incar #tRadio { display:flex; } #touch.incar #tAim,#touch.incar #tWeapon,#touch.incar #tCrouch,#touch.incar #tFire { display:none; }
+  #touch.talking .tb:not(#tAct) { opacity:.3; }
+  body.touch #minimapWrap { left:calc(8px + env(safe-area-inset-left)); top:8px; bottom:auto; width:112px; padding:3px; border-width:1px; } body.touch #minimap { width:100px; height:100px; } body.touch #zone { font-size:9px; margin-top:1px; } body.touch #clock { font-size:9px; }
+  body.touch #crosshair { transform:scale(.7); } body.touch #fps { top:auto; bottom:4px; }
+  body.touch #vitals { left:calc(14px + env(safe-area-inset-left)); bottom:68px; width:130px !important; } body.touch .vbar { height:10px; }
+  body.touch #weapon { right:50%; margin-right:-60px; bottom:10px; padding:3px 10px; font-size:12px; gap:8px; } body.touch #weapon span { font-size:18px; }
+  body.touch #money { right:calc(10px + env(safe-area-inset-right)); top:8px; font-size:16px; padding:2px 8px; }
+  body.touch #stars { right:calc(10px + env(safe-area-inset-right)); top:36px; font-size:16px; }
+  body.touch #mission { right:calc(10px + env(safe-area-inset-right)); top:62px !important; width:190px; font-size:11px; padding:5px 8px; } body.touch #mission .d { font-size:11px; }
+  body.touch #watch,body.touch #now,body.touch #feed,body.touch #hotbar,body.touch #bars,body.touch #bars2,body.touch #itemname { display:none; }
+  body.touch #prompt { top:50%; font-size:14px; margin-top:34px; } body.touch #radio { bottom:70px; font-size:11px; } body.touch #speed { bottom:30px; font-size:22px; left:35%; }
+  body.touch #toasts { top:10px; width:36%; } body.touch .toast { font-size:12px; padding:4px 10px; }
+  body.touch #say { bottom:90px; font-size:13px; min-width:0; width:60vw; }
+  body.touch #dlg { bottom:6px; font-size:15px; padding:8px 14px; } body.touch #dlgChoices div { padding:11px 12px; font-size:16px; border:1px solid #ffffff33; background:#ffffff14; border-radius:6px; } body.touch #dlgHint { display:none; }
+  body.touch .panel { padding:12px 14px; max-height:94vh; } body.touch .panel h2 { font-size:17px; margin-bottom:8px; } body.touch button { padding:10px 16px; min-height:40px; }
+  body.touch .dest { min-width:0; width:100%; padding:8px 12px; } body.touch .opt label { width:100px; font-size:12px; } body.touch .opt input[type=range] { width:120px; }
+  body.touch .shop .cols { flex-direction:column; } body.touch #inv .grid { grid-template-columns:repeat(9,40px); } body.touch .slot { width:40px; height:40px; }
+  body.touch #banner .big { font-size:30px; } body.touch #card { font-size:20px; padding:0 20px; }
+  body.touch #bwboard { top:40%; min-width:130px; padding:6px 8px; font-size:11px; }
+  body.touch #menu .foot { display:none; }
+  @media (max-height:520px) { #menu .logo { font-size:38px; } #menu .sub { margin-bottom:4px; font-size:11px; } #menu .btns { width:240px; gap:6px; } #menu .btns button { font-size:15px; padding:7px; min-height:0; } #loading h1 { font-size:28px; } .bar { width:70vw; } #end h1,#death h1 { font-size:34px; } }
+  @media (max-width:600px) { #menu .logo { font-size:44px; } #loading h1 { font-size:30px; } .bar { width:80vw; } }
+
+  #rotate { display:none; position:fixed; inset:0; z-index:200; background:#0b0e18; color:#fff; align-items:center; justify-content:center; text-align:center; font-size:18px; line-height:1.6; }
+  @media (orientation:portrait) { body.touch #rotate { display:flex; } }
+  body.touch #dlgHint { display:block !important; }
 </style>
 </head>
 <body>
@@ -111,7 +155,7 @@
   <div id="settingsBox"></div>
   <div class="row2"><button id="btnResume" class="primary">Resume</button><button id="btnSave">💾 Save</button><button id="btnCheats">🎮 Cheats</button><button id="btnQuit" class="danger">Save &amp; Quit</button></div></div></div>
 <div id="controls" class="overlay hidden"><div class="panel"><h2>⌨ CONTROLS</h2><div class="keys">
-  <b>W A S D</b><span>Move / drive</span><b>Shift</b><span>Sprint / car boost</span><b>Space</b><span>Jump / handbrake</span><b>Ctrl</b><span>Crouch</span>
+  <b>Phone</b><span>Left thumb = move · right thumb drag = look · 🔫 fire, ⤒ jump, E use, 🚗 car, ⇄ weapon</span><b>W A S D</b><span>Move / drive</span><b>Shift</b><span>Sprint / car boost</span><b>Space</b><span>Jump / handbrake</span><b>Ctrl</b><span>Crouch</span>
   <b>Mouse</b><span>Look · Left = punch / shoot · Right = aim</span><b>Tab (hold)</b><span>Weapon wheel (also 1-5 or mouse wheel)</span>
   <b>F</b><span>Get in / pull the driver out / get out</span><b>E</b><span>Talk, shop, buy · horn while driving</span>
   <b>M or P</b><span>City map and waypoint</span><b>Z</b><span>Radar zoom</span><b>V</b><span>Camera</span><b>C</b><span>Look behind (driving)</span>

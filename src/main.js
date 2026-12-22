@@ -16,6 +16,7 @@ import { CityMap } from './map.js';
 import { Story } from './story.js';
 import { setupCheats } from './cheats.js';
 import { WEAPON_ORDER } from './weapons.js';
+import { setupTouch, isTouch } from './touch.js';
 
 const $ = (id) => document.getElementById(id);
 const V = THREE.Vector3; const rand = (a, b) => a + Math.random() * (b - a);
@@ -26,6 +27,7 @@ const RADIO = [null, { theme: 'city_day', name: 'Wave FM' }, { theme: 'city_nigh
 const g = { entities: [], frame: 0, started: false, uiOpen: false, paused: false, zone: 'city', radio: 1, shakeAmt: 0, godMode: false, musicLock: 0 };
 window.game = g;
 try { g.settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; } catch (e) { g.settings = { ...DEFAULTS }; }
+if (isTouch() && !localStorage.getItem(SET_KEY)) Object.assign(g.settings, { hiDpi: false, shadows: false, view: 6, weather: false });
 
 // ---------------------------------------------------------------- renderer
 const canvas = $('game');
@@ -69,6 +71,7 @@ function updateTracers(dt) { for (let i = tracers.length - 1; i >= 0; i--) { con
 
 g.sleep = () => { g.ui.fade(true); setTimeout(() => { g.env.tod = 6.3; g.player.hp = 100; g.ui.refreshHUD(); g.ui.fade(false); g.ui.toast('☀ Good morning! You slept through the night.', 'good'); audio.sfx('levelup'); }, 700); };
 g.radioOn = () => { if (RADIO[g.radio]) { audio.setTheme(RADIO[g.radio].theme, 1.5); g.ui.setRadio('📻 ' + RADIO[g.radio].name + '  [R]'); } else g.ui.setRadio('📻 Radio off  [R]'); g.radioLockT = 2; };
+g.cycleRadio = () => { if (g.player.vehicle) { g.radio = (g.radio + 1) % RADIO.length; g.radioOn(); audio.sfx('click'); } };
 g.radioOff = () => { g.ui.setRadio(null); g.ui.setSpeed(null); };
 
 // ---------------------------------------------------------------- zones
@@ -208,7 +211,7 @@ async function boot() {
   g.meta = generateStructures(g.world, (f, t) => set(.4 + f * .2, t)); set(.62, 'Meshing the world…');
   await g.world.buildAllMeshes((f) => set(.62 + f * .33, 'Meshing the world…'));
   set(.96, 'Waking up the city…');
-  g.scenery = new Scenery(g); g.police = new Police(g); g.ui = new UI(g); g.player = new Player(g); g.city = new CityManager(g); g.map = new CityMap(g); g.story = new Story(g); g.save = save; setupCheats(g);
+  g.scenery = new Scenery(g); g.police = new Police(g); g.ui = new UI(g); g.player = new Player(g); g.city = new CityManager(g); g.map = new CityMap(g); g.story = new Story(g); g.save = save; setupCheats(g); if (isTouch()) setupTouch(g);
   audio.onTheme = (n, name) => { if (g.started) g.ui.toast('♪ ' + (name || THEME_NAMES[n]), 'music'); };
   g.city.populate(); g.player.pos.set(g.meta.spawn.x, g.meta.spawn.y, g.meta.spawn.z); g.applySettings(); bindInput();
   $('btnNew').onclick = () => beginGame(false); $('btnContinue').onclick = () => beginGame(true); $('btnSettings').onclick = () => { $('menu').classList.add('hidden'); g.ui.buildSettings(); $('pause').classList.remove('hidden'); g.ui.current = 'pause'; $('btnResume').textContent = 'Back'; g.menuSettings = true; };

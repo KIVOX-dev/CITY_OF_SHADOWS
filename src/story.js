@@ -39,8 +39,9 @@ export class Story {
     return this.wait((done) => {
       this.line = { options, done, since: performance.now() };
       $('dlgName').textContent = name; $('dlgText').textContent = text;
-      $('dlgChoices').innerHTML = (options || []).map((o, i) => `<div><b>${i + 1}</b> ${o}</div>`).join('');
-      $('dlgHint').textContent = options ? `Press 1-${options.length}` : 'E to continue'; $('dlg').classList.remove('hidden');
+      const tch = document.body.classList.contains('touch'); const ch = $('dlgChoices'); ch.innerHTML = (options || []).map((o, i) => `<div data-i="${i}">${tch ? '' : `<b>${i + 1}</b> `}${o}</div>`).join('');
+      if (tch) for (const d of ch.children) { const pick = (ev) => { ev.preventDefault(); ev.stopPropagation(); this.input('Digit' + (+d.dataset.i + 1)); }; d.addEventListener('touchend', pick); d.addEventListener('click', pick); }
+      $('dlgHint').textContent = tch ? (options ? 'Tap an answer' : 'Tap to continue ▶') : options ? `Press 1-${options.length}` : 'E to continue'; $('dlg').classList.remove('hidden');
     });
   }
   choose(name, text, options) { return this.say(name, text, options); }
