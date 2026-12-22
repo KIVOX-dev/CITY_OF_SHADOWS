@@ -56,7 +56,7 @@
   #card { position:fixed; inset:0; background:#000; color:#e8e4dc; display:flex; align-items:center; justify-content:center; text-align:center; white-space:pre-line; font-size:34px; letter-spacing:3px; line-height:1.5; z-index:28; opacity:0; pointer-events:none; transition:opacity .35s; } #card.on { opacity:1; }
   #watch { position:absolute; left:14px; top:14px; background:#000a; border:2px solid #b08d4a; border-radius:20px; padding:4px 14px; font-weight:900; color:#e6c27a; letter-spacing:2px; }
   #cheatInput { width:100%; font:inherit; font-size:20px; letter-spacing:3px; text-transform:uppercase; padding:8px 12px; border-radius:8px; border:2px solid var(--gold); background:#0b0e18; color:#fff; user-select:text; -webkit-user-select:text; } #cheatList { margin-top:10px; max-height:46vh; overflow:auto; } #cheatList div { display:flex; gap:14px; padding:5px 8px; border-radius:6px; cursor:pointer; } #cheatList div:hover { background:#222a44; } #cheatList b { color:var(--gold); width:90px; } #cheatList span { opacity:.8; font-size:14px; }
-  #fps { position:absolute; left:14px; bottom:14px; font:12px monospace; opacity:.7; background:#0008; padding:3px 6px; border-radius:4px; }
+  #fps { position:absolute; left:50%; transform:translateX(-50%); top:8px; font:12px monospace; opacity:.7; background:#0008; padding:3px 6px; border-radius:4px; }
   #itempop { position:absolute; left:50%; top:62%; transform:translateX(-50%); font-weight:800; text-shadow:0 2px 0 #000; opacity:0; }
   #radio { position:absolute; left:50%; bottom:110px; transform:translateX(-50%); background:#000a; padding:5px 14px; border-radius:20px; font-weight:700; border:2px solid #c080ff66; } #speed { position:absolute; left:50%; bottom:60px; transform:translateX(-50%); font-size:30px; font-weight:900; text-shadow:0 2px 0 #000; }
   .float { position:absolute; left:50%; top:45%; color:var(--gold); font-weight:900; font-size:24px; text-shadow:0 2px 0 #000; animation:fl 1.2s ease-out forwards; } @keyframes fl { to { transform:translate(-50%,-60px); opacity:0; } } .float { transform:translateX(-50%); }
@@ -102,20 +102,20 @@
 <div id="bigmap" class="overlay hidden"><div><canvas id="bigmapCanvas" width="900" height="900"></canvas><div style="text-align:center;margin-top:6px;font-size:13px">Click to set a waypoint · Right-click to clear · M or Esc to close</div></div></div>
 <div id="card"></div>
 <div id="dlg" class="hidden"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgChoices"></div><div id="dlgHint"></div></div>
-<div id="cheats" class="overlay hidden"><div class="panel" style="width:min(460px,94vw)"><h2>🎮 CHEAT CODES</h2><input id="cheatInput" placeholder="Type a code, press Enter" autocomplete="off" spellcheck="false"><div id="cheatList"></div></div></div>
+<div id="cheats" class="overlay hidden"><div class="panel" style="width:min(460px,94vw)"><h2>🎮 CHEAT CODES</h2><input id="cheatInput" placeholder="Type a code, press Enter" autocomplete="off" spellcheck="false"><div id="cheatList" style="max-height:48vh;overflow-y:auto"></div></div></div>
 <div id="flash"></div><div id="fade"></div>
 
 <div id="shop" class="overlay hidden"><div class="panel shop"><h2 id="shopTitle">Shop</h2><div id="shopBuy"></div><div class="row2"><button id="shopClose">Close (Esc)</button></div></div></div>
 <div id="travel" class="overlay hidden"><div class="panel"><h2>🗺 FAST TRAVEL</h2><div id="destList"></div><div class="row2"><button id="travelClose">Close (Esc)</button></div></div></div>
 <div id="pause" class="overlay hidden"><div class="panel" style="width:min(560px,94vw)"><h2>⏸ PAUSED</h2>
   <div id="settingsBox"></div>
-  <div class="row2"><button id="btnResume" class="primary">Resume</button><button id="btnSave">💾 Save</button><button id="btnQuit" class="danger">Save &amp; Quit</button></div></div></div>
+  <div class="row2"><button id="btnResume" class="primary">Resume</button><button id="btnSave">💾 Save</button><button id="btnCheats">🎮 Cheats</button><button id="btnQuit" class="danger">Save &amp; Quit</button></div></div></div>
 <div id="controls" class="overlay hidden"><div class="panel"><h2>⌨ CONTROLS</h2><div class="keys">
   <b>W A S D</b><span>Move / drive</span><b>Shift</b><span>Sprint / car boost</span><b>Space</b><span>Jump / handbrake</span><b>Ctrl</b><span>Crouch</span>
   <b>Mouse</b><span>Look · Left = punch / shoot · Right = aim</span><b>Tab (hold)</b><span>Weapon wheel (also 1-5 or mouse wheel)</span>
   <b>F</b><span>Get in / pull the driver out / get out</span><b>E</b><span>Talk, shop, buy · horn while driving</span>
   <b>M or P</b><span>City map and waypoint</span><b>Z</b><span>Radar zoom</span><b>V</b><span>Camera</span><b>C</b><span>Look behind (driving)</span>
-  <b>~ or F1</b><span>Cheat codes</span><b>Q or R</b><span>Car radio</span><b>H</b><span>Horn</span><b>T</b><span>Fast travel</span><b>N</b><span>Mute</span><b>F3</b><span>FPS</span><b>Esc</b><span>Pause / settings</span></div><div class="row2"><button id="controlsClose">Close</button></div></div></div>
+  <b>~ or F1</b><span>Cheat codes (or just type one)</span><b>Q or R</b><span>Car radio</span><b>H</b><span>Horn</span><b>T</b><span>Fast travel</span><b>N</b><span>Mute</span><b>F3</b><span>FPS</span><b>Esc</b><span>Pause / settings</span></div><div class="row2"><button id="controlsClose">Close</button></div></div></div>
 <div id="death" class="overlay hidden"><h1>YOU'RE DOWN</h1><p id="deathText"></p></div>
 <script type="module" src="/src/main.js"></script>
 </body>

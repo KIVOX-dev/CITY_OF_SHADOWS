@@ -50,7 +50,7 @@ function seatDriver(group, look) {
   const person = makePerson(look, 1.5); if (!person) return null;
   person.play('Sit', 0); person.update(.5); group.add(person.group);
   person.group.updateMatrixWorld(true); const head = new THREE.Vector3(); person.group.getObjectByName('head').getWorldPosition(head); group.worldToLocal(head);
-  person.group.position.set(.34 - head.x, 1.04 - head.y, -.05 - head.z); return person.group;
+  person.group.position.set(.34 - head.x, .86 - head.y, -.05 - head.z); return person.group;
 }
 
 export function makeCar(kind) {
@@ -139,11 +139,13 @@ export class Scenery {
     // models, one instanced mesh per kind and sector, so distant streets can be skipped
     const byName = {}; for (const o of meta.kit) (byName[o.m + '|' + Math.floor(o.x / 96) + '|' + Math.floor(o.z / 96)] ||= []).push(o);
     this.sectors = [];
+    const lampAt = new Map(meta.city.lamps.map((l) => [l.x + ',' + l.z, l]));
     for (const [key, list] of Object.entries(byName)) {
       const [name, sx, sz] = key.split('|'); if (!lib[name]) continue; const own = new THREE.Group(); this.group.add(own); this.sectors.push({ group: own, x: (+sx + .5) * 96, z: (+sz + .5) * 96 });
       lib[name].traverse((mesh) => {
         if (!mesh.isMesh) return; const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length);
         list.forEach((o, i) => im.setMatrixAt(i, place(o, mesh.matrixWorld)));
+        if (name === 'streetlight') list.forEach((o, i) => { const lamp = lampAt.get(o.x + ',' + o.z); if (lamp) (lamp.parts ||= []).push([im, i]); });
         im.castShadow = !name.startsWith('road') && !name.startsWith('diner'); im.receiveShadow = true; own.add(im);
       });
     }
@@ -175,6 +177,7 @@ export class Scenery {
     const built = renderBuildings(meta.structures, meta.boxes, this.group); this.neon = built.tubes; this.window = built.window; this.sectors.push(...built.sectors);
     const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), meta.city.lamps.length);
     meta.city.lamps.forEach((l, i) => { dummy.position.set(l.x - Math.cos(l.ry) * .85, GY + 4.55, l.z + Math.sin(l.ry) * .85); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); bulbs.setMatrixAt(i, dummy.matrix); });
+    meta.city.lamps.forEach((l, i) => (l.parts ||= []).push([bulbs, i]));
     this.bulbs = bulbs.material; this.group.add(bulbs);
   }
 

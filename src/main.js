@@ -126,11 +126,11 @@ function bindInput() {
   const MOVE = { KeyW: 'w', KeyS: 's', KeyA: 'a', KeyD: 'd', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', ControlLeft: 'ctrl', ControlRight: 'ctrl', KeyH: 'horn' };
   addEventListener('keydown', (e) => {
     const k = e.code; if (k === 'Tab' || k === 'Space' && g.started) e.preventDefault(); if (!g.started || e.repeat) return; const p = g.player;
+    if ((k === 'Backquote' || k === 'F1') && (!g.ui.current || g.ui.current === 'pause') && !g.menuSettings) { e.preventDefault(); if (p.alive) openCheats(); return; }
     if (g.ui.current === 'bigmap' && (k === 'KeyM' || k === 'KeyP')) { g.ui.closeAll(); return; }
     if (k === 'Escape' && g.ui.current === 'pause') { g.paused = false; g.ui.closeAll(); return; }
     if (g.ui.open) { if (g.ui.current === 'shop' && k === 'KeyE') g.ui.closeAll(); return; }
     if (g.story.talking) { g.story.input(k); return; }
-    if (k === 'Backquote' || k === 'F1') { e.preventDefault(); if (p.alive) g.ui.openCheats(); return; }
     if (MOVE[k]) { inp()[MOVE[k]] = 1; if (k.startsWith('Control')) e.preventDefault(); }
     // GTA layout: F gets in and out of cars, E talks and shops (and is the horn at the wheel)
     else if (k === 'KeyF') { if (p.alive) p.useCar(); }
@@ -158,11 +158,13 @@ function bindInput() {
   setInterval(() => save(true), 30000); addEventListener('beforeunload', () => save(true));
 }
 
+function openCheats() { g.paused = false; g.ui.openCheats(); }
+
 // ---------------------------------------------------------------- game start / menu
 function beginGame(cont) {
   audio.init(); g.applySettings(); const p = g.player;
   p.vehicle && p.exitCar(); g.story.reset(); g.cheat = {}; g.godMode = false; g.police.reset(); g.city.reset(); p.reset(); g.env.tod = 17; p.pos.set(g.meta.spawn.x, g.meta.spawn.y + .1, g.meta.spawn.z); p.yaw = 0; p.pitch = 0; p.avatar.play('Idle', 0);
-  if (cont && hasSave()) { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); p.load(s.player); if (inBounds(s.pos.x, s.pos.z)) p.pos.set(s.pos.x, s.pos.y + .1, s.pos.z); p.yaw = s.yaw || 0; g.env.tod = s.tod ?? 17; } catch (e) { console.warn(e); } }
+  if (cont && hasSave()) { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); p.load(s.player); if (inBounds(s.pos.x, s.pos.z) && g.world.get(Math.floor(s.pos.x), Math.floor(s.pos.y + .5), Math.floor(s.pos.z)) !== B.BARRIER) p.pos.set(s.pos.x, s.pos.y + .1, s.pos.z); p.yaw = s.yaw || 0; g.env.tod = s.tod ?? 17; } catch (e) { console.warn(e); } }
   else { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } }
   g.started = true; g.paused = false; $('menu').classList.add('hidden'); g.ui.show(true); g.ui.hideDeath(); g.ui.refreshHUD(); g.ui.refreshMission(); g.zone = computeZone();
   audio.setTheme(pickTheme(), 1.5); g.uiOpen = false; g.requestPointer();
@@ -212,7 +214,7 @@ async function boot() {
   $('btnNew').onclick = () => beginGame(false); $('btnContinue').onclick = () => beginGame(true); $('btnSettings').onclick = () => { $('menu').classList.add('hidden'); g.ui.buildSettings(); $('pause').classList.remove('hidden'); g.ui.current = 'pause'; $('btnResume').textContent = 'Back'; g.menuSettings = true; };
   $('btnControls').onclick = () => { $('menu').classList.add('hidden'); g.ui.openControls(); };
   $('btnResume').onclick = () => { if (g.menuSettings) { g.menuSettings = false; $('pause').classList.add('hidden'); g.ui.current = null; g.uiOpen = false; $('btnResume').textContent = 'Resume'; g.menuOpen(); return; } g.paused = false; g.ui.closeAll(); };
-  $('btnSave').onclick = () => save(); $('btnQuit').onclick = () => { toMenu(); };
+  $('btnSave').onclick = () => save(); $('btnCheats').onclick = () => { if (!g.menuSettings) openCheats(); }; $('btnQuit').onclick = () => { toMenu(); };
   document.addEventListener('click', () => audio.init(), { once: false });
   $('loading').classList.add('hidden'); g.menuOpen(); loop();
   // menu music needs a gesture: start on first interaction

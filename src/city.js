@@ -11,6 +11,28 @@ const V = THREE.Vector3; const rand = (a, b) => a + Math.random() * (b - a); con
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; const DIR_YAW = [Math.PI / 2, 0, -Math.PI / 2, Math.PI];
 const TRAFFIC = CAR_KINDS.filter((k) => k !== 'police'); const TRAFFIC_MAX = 24, PEOPLE = 30;
 
+// Cars are solid to each other: each is three circles along its length. Returns how far a car at (x, z) facing `yaw`
+// overlaps car `b`, and which way out: { depth, x, z }, or null.
+const BODY = [-1.35, 0, 1.35], RADIUS = 1.1;
+function overlap(x, z, yaw, b) {
+  if (Math.abs(x - b.pos.x) > 5 || Math.abs(z - b.pos.z) > 5) return null; let hit = null;
+  for (const i of BODY) for (const j of BODY) {
+    const dx = x + Math.sin(yaw) * i - b.pos.x - Math.sin(b.yaw) * j, dz = z + Math.cos(yaw) * i - b.pos.z - Math.cos(b.yaw) * j, d = Math.hypot(dx, dz), depth = RADIUS * 2 - d;
+    if (depth > 0 && (!hit || depth > hit.depth)) hit = { depth, x: d > .001 ? dx / d : 1, z: d > .001 ? dz / d : 0 };
+  }
+  return hit;
+}
+
+// how far the body of a car at (x, z) facing `yaw` is into the post at p
+function poleDepth(x, z, yaw, p) {
+  let deepest = 0;
+  for (const i of BODY) deepest = Math.max(deepest, RADIUS + .1 - Math.hypot(x + Math.sin(yaw) * i - p.x, z + Math.cos(yaw) * i - p.z));
+  return deepest;
+}
+
+// points round the body that must stay out of walls: corners, ends and the middle of each side
+const HULL = [[-.95, 2], [.95, 2], [-.95, -2], [.95, -2], [0, 2.1], [0, -2.1], [-.95, 0], [.95, 0]];
+
 export class Car extends Entity {
   constructor(g, a, b, dir, kind) {
     super(g, { w: 2, h: 1.5 }); this.type = 'car'; this.rc = g.meta.city.roadCenters.map((v) => v + .5); this.rz = g.meta.city.roadZ.map((v) => v + .5); this.model = makeCar(kind); this.group.add(this.model.group); this.kind = kind;
@@ -58,20 +80,60 @@ export class Car extends Entity {
     }
     this.yaw += angDiff(this.yaw, DIR_YAW[this.dir]) * Math.min(1, dt * 4); this.pos.y = GY + 1;
   }
+  // would the body at (x, z) facing `yaw` be inside a wall, the sea or off the map?
+  stuckAt(x, z, yaw) {
+    const w = this.g.world, fx = Math.sin(yaw), fz = Math.cos(yaw);
+    return HULL.some(([lx, lz]) => { const px = x - fz * lx + fx * lz, pz = z + fx * lx + fz * lz; return px < 2 || pz < 2 || px > W - 2 || pz > D - 2 || w.isLiquid(Math.floor(px), SEA, Math.floor(pz)) || this.groundAt(px, pz) > this.pos.y + 1.05; });
+  }
+  // if it has ended up in a wall anyway, ease it out to the nearest clear spot
+  free() {
+    if (!this.stuckAt(this.pos.x, this.pos.z, this.yaw)) return;
+    for (let r = .25; r <= 5; r += .25) for (let i = 0; i < 16; i++) {
+      const x = this.pos.x + Math.sin(i * Math.PI / 8) * r, z = this.pos.z + Math.cos(i * Math.PI / 8) * r;
+      if (!this.stuckAt(x, z, this.yaw)) { this.pos.x = x; this.pos.z = z; this.speed = 0; return; }
+    }
+  }
   driveUpdate(dt) {
+    this.free();
     const g = this.g, inp = g.player.input, w = g.world; const fwd = (inp.w ? 1 : 0) - (inp.s ? 1 : 0); const steer = (inp.a ? 1 : 0) - (inp.d ? 1 : 0);
     const max = (inp.shift ? 30 : 22) * (g.cheat.fast ? 1.8 : 1); if (fwd > 0) this.speed += (this.speed < 0 ? 28 : 12) * dt; else if (fwd < 0) this.speed -= (this.speed > 0 ? 28 : 8) * dt; else this.speed *= Math.max(0, 1 - .8 * dt);
     if (inp.space) this.speed *= Math.max(0, 1 - 4 * dt); this.speed = Math.max(-8, Math.min(max, this.speed)); if (Math.abs(this.speed) < .05 && !fwd) this.speed = 0;
-    this.yaw += steer * dt * 1.7 * Math.min(1, Math.abs(this.speed) / 4) * Math.sign(this.speed || 1);
+    const turned = this.yaw + steer * dt * 1.7 * Math.min(1, Math.abs(this.speed) / 4) * Math.sign(this.speed || 1);
+    if (steer && !this.stuckAt(this.pos.x, this.pos.z, turned)) this.yaw = turned; // never swing a corner into a wall
     const f = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); const nx = this.pos.x + f.x * this.speed * dt, nz = this.pos.z + f.z * this.speed * dt;
     let gy = 0, edge = false; const r = new V(-f.z, 0, f.x);
     const steps = Math.max(1, Math.ceil(Math.abs(this.speed * dt) / .8));
-    for (let i = 1; i <= steps; i++) for (const [lx, lz] of [[-.95, 2], [.95, 2], [-.95, -2], [.95, -2], [0, 2.1], [0, -2.1]]) {
+    for (let i = 1; i <= steps; i++) for (const [lx, lz] of HULL) {
       const k = this.speed * dt * i / steps, x = this.pos.x + f.x * k + r.x * lx + f.x * lz, z = this.pos.z + f.z * k + r.z * lx + f.z * lz; gy = Math.max(gy, this.groundAt(x, z));
       // cars stop at the waterline and at the edge of the map
       edge ||= x < 2 || z < 2 || x > W - 2 || z > D - 2 || w.isLiquid(Math.floor(x), SEA, Math.floor(z));
     }
-    if (gy > this.pos.y + 1.05 || edge) { if (Math.abs(this.speed) > 6) { g.audio.sfx('hit', this.pos); g.shake(.25); if (Math.abs(this.speed) > 14) g.player.hurt(8, null, 0, true); g.fx.burst(this.pos, 8, 0x999999, { speed: 3 }); } this.speed = -this.speed * .25; gy = this.pos.y; } // a blocked car must not creep up what it hit
+    // another car is as solid as a wall; driving out of an overlap is always allowed
+    let other = null;
+    for (let i = 1; i <= steps && !other; i++) {
+      const x = this.pos.x + (nx - this.pos.x) * i / steps, z = this.pos.z + (nz - this.pos.z) * i / steps;
+      for (const e of g.entities) {
+        if (e === this || e.type !== 'car' || !e.alive || Math.abs(e.pos.y - this.pos.y) > 1.6) continue;
+        const next = overlap(x, z, this.yaw, e); if (next && next.depth > (overlap(this.pos.x, this.pos.z, this.yaw, e)?.depth || 0) + .001) { other = e; break; }
+      }
+    }
+    // posts stop a car too
+    let post = false;
+    for (const p of g.signals.poles.list) {
+      if (p.gone || Math.abs(p.x - nx) > 5 || Math.abs(p.z - nz) > 5) continue;
+      const now = poleDepth(this.pos.x, this.pos.z, this.yaw, p); let hit = false;
+      for (let i = 1; i <= steps && !hit; i++) hit = poleDepth(this.pos.x + (nx - this.pos.x) * i / steps, this.pos.z + (nz - this.pos.z) * i / steps, this.yaw, p) > now + .001;
+      if (!hit) continue;
+      if (Math.abs(this.speed) < 6) { post = true; continue; } // only nudged
+      const way = Math.sign(this.speed); g.signals.poles.knock(p, f.x * way, f.z * way); this.speed *= .7;
+      g.audio.sfx('hit', this.pos); g.shake(.25); g.fx.burst(new V(p.x, GY + 2, p.z), 10, 0x999999, { speed: 4 });
+    }
+    if (other) { // shunt it, and bounce off
+      const push = this.speed * .06; if (!w.boxCollides(other.pos.x + f.x * push, other.pos.y, other.pos.z + f.z * push, other.w, other.h)) { other.pos.x += f.x * push; other.pos.z += f.z * push; other.sync(); }
+      if (Math.abs(this.speed) > 6) { g.audio.sfx('hit', this.pos); g.shake(.25); if (Math.abs(this.speed) > 14) g.player.hurt(8, null, 0, true); g.fx.burst(this.pos, 8, 0x999999, { speed: 3 }); }
+      this.speed = -this.speed * .25; gy = this.pos.y;
+    }
+    else if (gy > this.pos.y + 1.05 || edge || post) { if (Math.abs(this.speed) > 6) { g.audio.sfx('hit', this.pos); g.shake(.25); if (Math.abs(this.speed) > 14) g.player.hurt(8, null, 0, true); g.fx.burst(this.pos, 8, 0x999999, { speed: 3 }); } this.speed = -this.speed * .25; gy = this.pos.y; } // a blocked car must not creep up what it hit
     else { this.pos.x = nx; this.pos.z = nz; }
     if (gy > this.pos.y) this.pos.y += Math.min(gy - this.pos.y, 8 * dt + (gy - this.pos.y) * .3); else this.pos.y += Math.max(gy - this.pos.y, -20 * dt);
     // run into people
@@ -115,7 +177,14 @@ export class CityManager {
     const g = this.g, rc = g.meta.city.roadCenters, size = rc.length; const near = (v, base) => Math.max(0, Math.min(size - 1, Math.round((v - base - 3.5) / 24) + ((Math.random() * 7) | 0) - 3));
     let a = 0, b = 0; for (let tries = 0; tries < 8; tries++) { a = near(at.x, rc[0] - 3.5); b = near(at.z, g.meta.city.roadZ[0] - 3.5); if (Math.hypot(rc[a] - at.x, g.meta.city.roadZ[b] - at.z) >= min) break; }
     const opts = []; for (let d = 0; d < 4; d++) { const na = a + DIRS[d][0], nb = b + DIRS[d][1]; if (na >= 0 && na < size && nb >= 0 && nb < size) opts.push(d); }
-    const c = new Car(g, a, b, pick(opts), pick(TRAFFIC)); const along = rand(0, 16); c.pos.x += DIRS[c.dir][0] * along; c.pos.z += DIRS[c.dir][1] * along; g.addEntity(c); return c;
+    const c = new Car(g, a, b, pick(opts), pick(TRAFFIC)); const x = c.pos.x, z = c.pos.z, from = rand(0, 16);
+    // never on top of another car: try further along the road, and give up until later if it is full
+    let free = false;
+    for (let i = 0; i < 4 && !free; i++) {
+      const along = (from + i * 6) % 20; c.pos.x = x + DIRS[c.dir][0] * along; c.pos.z = z + DIRS[c.dir][1] * along;
+      free = !g.entities.some((e) => e.type === 'car' && e.alive && Math.hypot(e.pos.x - c.pos.x, e.pos.z - c.pos.z) < 7);
+    }
+    c.alive = free; g.addEntity(c); return c;
   }
   spawnWalker(at, min) {
     const lines = this.g.meta.city.lines, along = (v) => lines.map((l, i) => [l, i]).filter(([l]) => Math.abs(l - v) < 55).map(([, i]) => i);
@@ -158,7 +227,7 @@ export class CityManager {
   }
   fail(why) { if (!this.mission || this.mission.type === 'story') return; // story objectives survive dying
     if (this.mission.thug) this.mission.thug.alive = false; this.g.ui.toast('✖ Mission failed: ' + why, 'warn'); this.g.audio.sfx('error'); this.mission = null; this.cooldown = 8; this.g.ui.refreshMission(); }
-  reset() { if (this.mission && this.mission.thug) this.mission.thug.alive = false; this.mission = null; this.cooldown = 0; }
+  reset() { if (this.mission && this.mission.thug) this.mission.thug.alive = false; this.g.signals?.poles.reset(); this.mission = null; this.cooldown = 0; }
 
   // Nobody walks through a car or stands inside somebody else.
   separate(dt) {
@@ -193,6 +262,20 @@ export class CityManager {
       }
     }
     for (const e of people) if (e !== p) e.group.position.copy(e.pos);
+    // anything that still ends up inside a car (police, a shunted or parked one) is eased out. Ordinary traffic is left
+    // to its own right of way: pushing it apart would jam the junctions.
+    for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+      const a = cars[i], b = cars[j]; if (Math.abs(a.pos.y - b.pos.y) > 1.6) continue;
+      if (![a, b].some((c) => c.driver || c.parked || c.chase)) {
+        // two going the same way must not merge into one: hold the one behind until there is room
+        if (a.dir !== b.dir) continue; const inside = overlap(a.pos.x, a.pos.z, a.yaw, b); if (!inside) continue;
+        const [fx, fz] = DIRS[a.dir], lead = (a.pos.x - b.pos.x) * fx + (a.pos.z - b.pos.z) * fz; const rear = lead < -.01 || (lead <= .01 && a.rank > b.rank) ? a : b;
+        const back = Math.min(inside.depth, 8 * dt); move(rear, -fx * back, -fz * back); rear.speed = 0; rear.sync(); continue;
+      }
+      const hit = overlap(a.pos.x, a.pos.z, a.yaw, b); if (!hit) continue;
+      const share = a.driver ? 0 : b.driver ? 1 : .5; // the car you are driving stays put
+      move(a, hit.x * hit.depth * share, hit.z * hit.depth * share); move(b, -hit.x * hit.depth * (1 - share), -hit.z * hit.depth * (1 - share)); a.sync(); b.sync();
+    }
   }
 
   update(dt) {

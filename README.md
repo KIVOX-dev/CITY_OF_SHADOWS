@@ -54,6 +54,8 @@ Click the game to capture the mouse. Press **Esc** to pause.
 
 ## Cheat codes
 
+Type a code while playing, or press ~ or F1 (or use the pause menu) to pick from the list.
+
 Press **~** or **F1**, type a code and press Enter.
 
 | Code | Effect |

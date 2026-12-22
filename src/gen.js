@@ -5,7 +5,11 @@ import { W, D, GY, CITY, SAND, BOUNDS, inBounds, district } from './world.js';
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const NAMES_TALL = ['Sky Tower', 'Apex Plaza', 'Nova Offices', 'Coral Hotel', 'Titan Center', 'Aurora Tower', 'Ocean Bank', 'Zenith Hall'];
-const NAMES_APT = ['Maple Apartments', 'Harbor Lofts', 'Sunset Flats', 'Brick Court', 'Elm Residence', 'Park View Flats'];
+// what each kind of building is like inside (see interiors.js)
+const SHOP_THEME = { 'Corner Store': 'grocery', 'Eastside Market': 'produce', 'Burger Barn': 'burger', 'Tool Depot': 'hardware', 'Fresh Foods': 'produce', 'Gear Garage': 'garage', 'Surf Shack': 'surf', 'Night Owl': 'bar', 'Lucky Mart': 'lucky', 'Port Supplies': 'hardware', 'Sol Pharmacy': 'pharmacy', 'Vesper Arms': 'guns', 'Kite Deli': 'deli', 'Midnight Goods': 'pawn' };
+const OFFICE_THEME = { 'Sky Tower': 'corporate', 'Apex Plaza': 'plaza', 'Nova Offices': 'tech', 'Coral Hotel': 'hotel', 'Titan Center': 'security', 'Aurora Tower': 'gallery', 'Ocean Bank': 'bank', 'Zenith Hall': 'hall' };
+const BUSINESSES = [['Maple Cafe', 'cafe'], ['Harbor Lofts', 'lobby'], ['Cut & Shave', 'barber'], ['Iron Gym', 'gym'], ['Spin Cycle', 'laundry'], ['Page Turner Books', 'books'], ['La Terraza', 'restaurant'], ['The Blue Note', 'pub'], ['Petal Florist', 'florist'], ['NetNode Cafe', 'internet'], ['Brick Court', 'lobby'], ['Sunset Grill', 'restaurant']];
+const ICONS = { cafe: '☕ ', lobby: '🏠 ', barber: '✂ ', gym: '💪 ', laundry: '🧺 ', books: '📚 ', restaurant: '🍽 ', pub: '🍺 ', florist: '🌸 ', internet: '💻 ', butcher: '🥩 ' };
 const NAMES_SHOP = ['Corner Store', 'Eastside Market', 'Burger Barn', 'Tool Depot', 'Fresh Foods', 'Gear Garage', 'Surf Shack', 'Night Owl', 'Lucky Mart', 'Port Supplies', 'Sol Pharmacy', 'Vesper Arms', 'Kite Deli', 'Midnight Goods'];
 const NAMES_HOUSE = ['Willow House', 'Oak Cottage', 'Pine Villa', 'Birch Home'];
 // half width, half depth and height of each building model, in model units (1 unit = 4 blocks)
@@ -41,8 +45,18 @@ function ground(world, x0, z0, x1, z1, b) {
   for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { for (let y = GY - 3; y <= GY; y++) world.set(x, y, z, y === GY ? b : B.STONE, false); for (let y = GY + 1; y < GY + 30; y++) world.set(x, y, z, B.AIR, false); }
 }
 
+// Ways of filling a 16 x 16 block. A lot is [x, z, width, depth, faces: -1 north | 1 south]; a garden is [x, z] of open ground.
+const LAYOUTS = [
+  { lots: [[1, 1, 14, 7, -1], [1, 8, 14, 7, 1]] },
+  { lots: [[0, 1, 16, 7, -1], [0, 9, 7, 6, 1], [9, 9, 7, 6, 1]] },
+  { lots: [[0, 1, 7, 6, -1], [9, 1, 7, 7, -1], [0, 8, 7, 7, 1], [9, 9, 7, 6, 1]] },
+  { lots: [[0, 1, 16, 8, -1], [0, 9, 10, 6, 1]], garden: [13, 12] },
+  { lots: [[8, 1, 8, 7, -1], [1, 8, 14, 7, 1]], garden: [3, 4] },
+  { lots: [[1, 1, 12, 7, -1], [3, 8, 13, 7, 1]] },
+];
+
 export function generateStructures(world, onProgress) {
-  const meta = { landmarks: LANDMARKS, city: { buildings: [], shops: [], houses: [], labels: [], lamps: [], clerks: [] }, village: null, kit: [], boxes: [], structures: [], trees: [], fountains: [] };
+  const meta = { landmarks: LANDMARKS, city: { buildings: [], shops: [], houses: [], labels: [], lamps: [], clerks: [], gardens: [] }, village: null, kit: [], boxes: [], structures: [], trees: [], fountains: [] };
   const R = rng(20240607); const P = CITY.period, T = CITY.tile, X0 = CITY.x0, Z0 = CITY.z0, last = CITY.cells * 3;
   meta.city.roadCenters = []; for (let k = 0; k <= CITY.cells; k++) meta.city.roadCenters.push(X0 + P * k + 3.5);
   meta.city.lines = sidewalkLines(); meta.city.linesZ = meta.city.lines.map((v) => v - X0 + Z0);
@@ -91,27 +105,42 @@ export function generateStructures(world, onProgress) {
       for (const [dx, ry] of [[4, Math.PI / 2], [12, -Math.PI / 2]]) meta.kit.push({ m: 'bench', x: x0 + dx, y: GY + 1, z: z0 + 8, ry, s: 4 });
       cafe(world, meta, x0 + 5, z0 + 4); cafe(world, meta, x0 + 11, z0 + 11, Math.PI / 2);
       meta.city.buildings.push({ type: 'park', name: 'City Park', x: x0 + 8, z: z0 + 8, door: { x: x0 + 8, z: z0 - 1 }, h: 1 });
-    } else for (let c = 0; c < 2; c++, n++) {
-      // two walk-in buildings per block, one facing north and one facing south
-      let type = n % 13 === 2 && shops < NAMES_SHOP.length ? 'shop' : n % 17 === 4 && houses < NAMES_HOUSE.length ? 'house' : n % 2 ? 'diner' : 'office';
-      const cx = x0 + 8, cz = z0 + (c ? 11 : 4); const where = district(cx, cz);
-      const tall = { central: [23, 14], neon: [11, 9], east: [8, 6], port: [7, 5], hills: [6, 3] }[where] || [8, 4];
-      // the family apartment is the first ordinary building in Eastside
-      const home = !meta.city.home && where === 'east' && type !== 'shop'; if (home) type = 'house';
-      const height = type === 'house' ? 5 : tall[0] + ((R() * tall[1]) | 0);
-      const b = planBuilding(world, meta, { x0: x0 + 1, z0: z0 + (c ? 8 : 1), w: 14, d: 7, height, front: c ? 1 : -1, type, n, where });
-      let name = type === 'shop' ? NAMES_SHOP[shops] : type === 'house' ? NAMES_HOUSE[houses] : type === 'office' ? NAMES_TALL[offices % NAMES_TALL.length] : NAMES_APT[n % NAMES_APT.length];
-      if (home) name = 'Carter Apartment';
-      let sign = type === 'shop' || type === 'house' || (type === 'office' && offices < 8) || (type === 'diner' && diners < 6);
-      // the butcher shop where Marcus Vale holds court
-      if (type === 'diner' && !meta.city.butcher && where === 'east') { name = 'Vale Butchers'; meta.city.butcher = { door: b.door, front: c ? 1 : -1 }; sign = true; }
-      meta.city.buildings.push({ type, name, x: cx, z: cz, door: b.door, inside: b.door, h: b.h });
-      if (type === 'shop') { shops++; meta.city.shops.push({ type: 'general', name, x: cx, z: cz, keeper: b.keeper, face: b.facing, door: b.door }); }
-      if (type === 'house') { const id = 'h' + houses++; meta.city.houses.push({ id, name, price: 1200 + (houses % 4) * 300, x: cx, z: cz, door: b.door, front: c ? 1 : -1, spawn: { x: b.door.x + .5, z: b.door.z + .5 }, bed: b.bed }); if (home) { meta.city.home = meta.city.houses[meta.city.houses.length - 1]; meta.city.home.home = true; } }
-      if (type === 'office') { if (offices < 8) meta.city.clerks.push({ keeper: b.keeper, face: b.facing, name }); offices++; }
-      if (type === 'diner') diners++;
-      const icon = { shop: '🛒 ', house: '🏠 ', diner: '🍽 ', office: '🏢 ' }[type];
-      if (sign) meta.city.labels.push({ text: icon + name, x: cx - .5, y: GY + 5.4, z: c ? z0 + 15.3 : z0 - .3, scale: 3.4 });
+    } else {
+      // walk-in buildings, laid out differently from block to block
+      const layout = LAYOUTS[(i * 5 + j * 3 + ((i * j) % 4)) % LAYOUTS.length];
+      for (const [lx, lz, w, d, front] of layout.lots) {
+        const lot = { x: x0 + lx, z: z0 + lz }; const cx = lot.x + (w >> 1), cz = lot.z + (d >> 1), where = district(cx, cz), roomy = w >= 12 && d >= 7;
+        let type = n % 13 === 2 && shops < NAMES_SHOP.length ? 'shop' : n % 17 === 4 && houses < NAMES_HOUSE.length ? 'house' : n % 2 ? 'diner' : 'office';
+        const tall = { central: [23, 14], neon: [11, 9], east: [8, 6], port: [7, 5], hills: [6, 3] }[where] || [8, 4];
+        // the family apartment is the first roomy ordinary building in Eastside
+        const home = !meta.city.home && where === 'east' && type !== 'shop' && roomy; if (home) type = 'house';
+        const height = type === 'house' ? 5 : tall[0] + ((R() * tall[1]) | 0);
+        // its name and kind of interior come first, since the room is furnished to match
+        let name, theme;
+        if (home) { name = 'Carter Apartment'; theme = 'home'; }
+        else if (type === 'shop') { name = NAMES_SHOP[shops]; theme = SHOP_THEME[name]; }
+        else if (type === 'house') { name = NAMES_HOUSE[houses]; theme = 'house' + houses; }
+        else if (type === 'office') { name = NAMES_TALL[offices % NAMES_TALL.length]; theme = OFFICE_THEME[name]; }
+        else [name, theme] = BUSINESSES[diners % BUSINESSES.length];
+        let sign = type === 'shop' || type === 'house' || (type === 'office' && offices < 8) || (type === 'diner' && diners < 14);
+        // the butcher shop where Marcus Vale holds court
+        const butcher = type === 'diner' && !meta.city.butcher && where === 'east' && roomy; if (butcher) { name = 'Vale Butchers'; theme = 'butcher'; sign = true; }
+        const b = planBuilding(world, meta, { x0: lot.x, z0: lot.z, w, d, height, front, type, n, where, theme });
+        if (butcher) meta.city.butcher = { door: b.door, front };
+        meta.city.buildings.push({ type, name, x: cx, z: cz, door: b.door, inside: b.door, h: b.h });
+        if (type === 'shop') { shops++; meta.city.shops.push({ type: 'general', name, x: cx, z: cz, keeper: b.keeper, face: b.facing, door: b.door }); }
+        if (type === 'house') { const id = 'h' + houses++; meta.city.houses.push({ id, name, price: 1200 + (houses % 4) * 300, x: cx, z: cz, door: b.door, front, spawn: { x: b.door.x + .5, z: b.door.z + .5 }, bed: b.bed }); if (home) { meta.city.home = meta.city.houses[meta.city.houses.length - 1]; meta.city.home.home = true; } }
+        if (type === 'office') { if (offices < 8) meta.city.clerks.push({ keeper: b.keeper, face: b.facing, name }); offices++; }
+        if (type === 'diner') diners++;
+        const icon = ICONS[theme] || { shop: '🛒 ', house: '🏠 ', diner: '🍽 ', office: '🏢 ' }[type];
+        if (sign) meta.city.labels.push({ text: icon + name, x: lot.x + w / 2 - .5, y: GY + 5.4, z: front > 0 ? lot.z + d + .3 : lot.z - 1.3, scale: 3.4 });
+        n++;
+      }
+      if (layout.garden) {
+        const [gx, gz] = layout.garden; meta.city.gardens.push({ x: x0 + gx - 2, z: z0 + gz - 3, w: 5, d: 6 });
+        for (let x = x0 + gx - 2; x <= x0 + gx + 2; x++) for (let z = z0 + gz - 3; z <= z0 + gz + 2; z++) world.set(x, GY, z, B.GRASS, false);
+        tree(world, meta, x0 + gx, z0 + gz - 2, false, .7, R() * 6); cafe(world, meta, x0 + gx, z0 + gz + 1, R());
+      }
     }
     // street lamps on the four corners of the block, arms out over the road
     for (const [dx, dz, ry] of [[.4, .4, 0], [15.6, .4, Math.PI], [.4, 15.6, 0], [15.6, 15.6, Math.PI]]) {
